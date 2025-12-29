@@ -120,7 +120,7 @@ static int get_limit_key_workspace(int argc, VALUE *argv, int argstart,
     CHECK_WORKSPACE(argv[argstart+2]);
     *limit = FIX2INT(argv[argstart]);
     *key = FIX2INT(argv[argstart+1]);
-    Data_Get_Struct(argv[argstart+2], gsl_integration_workspace, *w);
+    TypedData_Get_Struct(argv[argstart+2], gsl_integration_workspace, &gsl_integration_workspace_data_type, *w);
     flag = 0;
     break;
   case 1:
@@ -141,7 +141,7 @@ static int get_limit_key_workspace(int argc, VALUE *argv, int argstart,
       CHECK_FIXNUM(argv[argc-2]);
       CHECK_WORKSPACE(argv[argc-1]);
       *key = FIX2INT(argv[argc-2]);
-      Data_Get_Struct(argv[argc-1], gsl_integration_workspace, *w);
+      TypedData_Get_Struct(argv[argc-1], gsl_integration_workspace, &gsl_integration_workspace_data_type, *w);
       *limit = (*w)->limit;
       flag = 0;
     }
@@ -171,7 +171,7 @@ static int get_limit_workspace(int argc, VALUE *argv, int argstart,
     CHECK_FIXNUM(argv[argstart]);
     *limit = FIX2INT(argv[argstart]);
     CHECK_WORKSPACE(argv[argstart+1]);
-    Data_Get_Struct(argv[argstart+1], gsl_integration_workspace, *w);
+    TypedData_Get_Struct(argv[argstart+1], gsl_integration_workspace, &gsl_integration_workspace_data_type, *w);
     flag = 0;
     break;
   case 0:
@@ -190,7 +190,7 @@ static int get_limit_workspace(int argc, VALUE *argv, int argstart,
       break;
     default:
       CHECK_WORKSPACE(argv[argc-1]);
-      Data_Get_Struct(argv[argc-1], gsl_integration_workspace, *w);
+      TypedData_Get_Struct(argv[argc-1], gsl_integration_workspace, &gsl_integration_workspace_data_type, *w);
       *limit = (*w)->limit;
       flag = 0;
       break;
@@ -272,12 +272,12 @@ static VALUE rb_gsl_integration_qng(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     /*itmp =*/ get_a_b_epsabs_epsrel(argc, argv, 1, &a, &b, &epsabs, &epsrel);
     break;
   default:
     /*itmp =*/ get_a_b_epsabs_epsrel(argc, argv, 0, &a, &b, &epsabs, &epsrel);
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     break;
   }
   status = gsl_integration_qng(F, a, b, epsabs, epsrel,
@@ -300,7 +300,7 @@ static VALUE rb_gsl_integration_qag(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     if (argc == 3) {
       CHECK_FIXNUM(argv[2]);
       get_a_b(argc, argv, 1, &a, &b);
@@ -325,7 +325,7 @@ static VALUE rb_gsl_integration_qag(int argc, VALUE *argv, VALUE obj)
         w = gsl_integration_workspace_alloc(limit);
         flag = 1;
       } else if (rb_obj_is_kind_of(argv[1], cgsl_integration_workspace)) {
-        Data_Get_Struct(argv[1], gsl_integration_workspace, w);
+        TypedData_Get_Struct(argv[1], gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
         flag = 0;
       } else {
         rb_raise(rb_eTypeError, "Key or Workspace expected");
@@ -337,7 +337,7 @@ static VALUE rb_gsl_integration_qag(int argc, VALUE *argv, VALUE obj)
         w = gsl_integration_workspace_alloc(limit);
         flag = 1;
       } else if (rb_obj_is_kind_of(argv[2], cgsl_integration_workspace)) {
-        Data_Get_Struct(argv[2], gsl_integration_workspace, w);
+        TypedData_Get_Struct(argv[2], gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
         flag = 0;
       } else {
         rb_raise(rb_eTypeError, "Key or Workspace expected");
@@ -347,7 +347,7 @@ static VALUE rb_gsl_integration_qag(int argc, VALUE *argv, VALUE obj)
       itmp = get_a_b_epsabs_epsrel(argc, argv, 0, &a, &b, &epsabs, &epsrel);
       flag = get_limit_key_workspace(argc, argv, itmp, &limit, &key, &w);
     }
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     break;
   }
   status = gsl_integration_qag(F, a, b, epsabs, epsrel, limit, key, w,
@@ -369,11 +369,11 @@ static VALUE rb_gsl_integration_qags(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = get_a_b(argc, argv, 1, &a, &b);
     break;
   default:
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = get_a_b(argc, argv, 0, &a, &b);
     break;
   }
@@ -400,11 +400,11 @@ static VALUE rb_gsl_integration_qagp(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -440,11 +440,11 @@ static VALUE rb_gsl_integration_qagi(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -470,11 +470,11 @@ static VALUE rb_gsl_integration_qagiu(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -503,11 +503,11 @@ static VALUE rb_gsl_integration_qagil(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -515,7 +515,7 @@ static VALUE rb_gsl_integration_qagil(int argc, VALUE *argv, VALUE obj)
   b = NUM2DBL(argv[itmp]);
   flag = get_epsabs_epsrel_limit_workspace(argc, argv, itmp+1, &epsabs, &epsrel,
                                            &limit, &w);
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
 
   status = gsl_integration_qagil(F, b, epsabs, epsrel, limit, w,
                                  &result, &abserr);
@@ -536,11 +536,11 @@ static VALUE rb_gsl_integration_qawc(int argc, VALUE *argv, VALUE obj)
   switch (TYPE(obj)) {
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -577,7 +577,7 @@ VALUE rb_gsl_integration_qaws_table_alloc(int argc, VALUE *argv, VALUE klass)
   }
   t = gsl_integration_qaws_table_alloc(NUM2DBL(alpha), NUM2DBL(beta),
                                        FIX2INT(mu), FIX2INT(nu));
-  return Data_Wrap_Struct(klass, 0, gsl_integration_qaws_table_free, t);
+  return TypedData_Wrap_Struct(klass, &gsl_integration_qaws_table_data_type, t);
 }
 
 static VALUE rb_gsl_integration_qaws_table_set(int argc, VALUE *argv, VALUE obj)
@@ -588,7 +588,7 @@ static VALUE rb_gsl_integration_qaws_table_set(int argc, VALUE *argv, VALUE obj)
   if (argc != 1 && argc != 4)
     rb_raise(rb_eArgError, "wrong number of argument (%d for 1 or 3)", argc);
   type = TYPE(argv[0]);
-  Data_Get_Struct(obj, gsl_integration_qaws_table, t);
+  TypedData_Get_Struct(obj, gsl_integration_qaws_table, &gsl_integration_qaws_table_data_type, t);
 
   if (type == T_FIXNUM || type == T_BIGNUM || type == T_FLOAT) {
     alpha = NUM2DBL(argv[0]);
@@ -611,7 +611,7 @@ static VALUE rb_gsl_integration_qaws_table_to_a(VALUE obj)
 {
   gsl_integration_qaws_table *t = NULL;
   VALUE ary;
-  Data_Get_Struct(obj, gsl_integration_qaws_table, t);
+  TypedData_Get_Struct(obj, gsl_integration_qaws_table, &gsl_integration_qaws_table_data_type, t);
   ary = rb_ary_new2(4);
   rb_ary_store(ary, 0, rb_float_new(t->alpha));
   rb_ary_store(ary, 1, rb_float_new(t->beta));
@@ -625,8 +625,7 @@ static VALUE rb_gsl_ary_to_integration_qaws_table(VALUE ary)
 {
   gsl_integration_qaws_table *t = NULL;
   t = make_qaws_table(ary);
-  return Data_Wrap_Struct(cgsl_integration_qaws_table,
-                          0, gsl_integration_qaws_table_free, t);
+  return TypedData_Wrap_Struct(cgsl_integration_qaws_table, &gsl_integration_qaws_table_data_type, t);
 }
 
 static gsl_integration_qaws_table* make_qaws_table(VALUE ary)
@@ -653,12 +652,12 @@ static VALUE rb_gsl_integration_qaws(int argc, VALUE *argv, VALUE obj)
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     if (argc < 2) rb_raise(rb_eArgError, "too few arguments");
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
     if (argc < 1) rb_raise(rb_eArgError, "too few arguments");
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -671,7 +670,7 @@ static VALUE rb_gsl_integration_qaws(int argc, VALUE *argv, VALUE obj)
     flagt = 0;
     if (!rb_obj_is_kind_of(argv[itmp], cgsl_integration_qaws_table))
       rb_raise(rb_eTypeError, "Integration::QAWS_Table expected");
-    Data_Get_Struct(argv[itmp], gsl_integration_qaws_table, t);
+    TypedData_Get_Struct(argv[itmp], gsl_integration_qaws_table, &gsl_integration_qaws_table_data_type, t);
   }
   flag = get_epsabs_epsrel_limit_workspace(argc, argv, itmp+1, &epsabs, &epsrel,
                                            &limit, &w);
@@ -707,14 +706,14 @@ static VALUE rb_gsl_integration_qawo_table_alloc(int argc, VALUE *argv,
   }
   t = gsl_integration_qawo_table_alloc(omega, L, sine, n);
 
-  return Data_Wrap_Struct(klass, 0, gsl_integration_qawo_table_free, t);
+  return TypedData_Wrap_Struct(klass, &gsl_integration_qawo_table_data_type, t);
 }
 
 static VALUE rb_gsl_integration_qawo_table_to_a(VALUE obj)
 {
   gsl_integration_qawo_table *t = NULL;
   VALUE ary;
-  Data_Get_Struct(obj, gsl_integration_qawo_table, t);
+  TypedData_Get_Struct(obj, gsl_integration_qawo_table, &gsl_integration_qawo_table_data_type, t);
   ary = rb_ary_new2(4);
   rb_ary_store(ary, 0, rb_float_new(t->omega));
   rb_ary_store(ary, 1, rb_float_new(t->L));
@@ -727,8 +726,7 @@ static VALUE rb_gsl_ary_to_integration_qawo_table(VALUE ary)
 {
   gsl_integration_qawo_table *t = NULL;
   t = make_qawo_table(ary);
-  return Data_Wrap_Struct(cgsl_integration_qawo_table,
-                          0, gsl_integration_qawo_table_free, t);
+  return TypedData_Wrap_Struct(cgsl_integration_qawo_table, &gsl_integration_qawo_table_data_type, t);
 }
 
 static gsl_integration_qawo_table* make_qawo_table(VALUE ary)
@@ -752,7 +750,7 @@ static VALUE rb_gsl_integration_qawo_table_set(int argc, VALUE *argv, VALUE obj)
   if (argc != 1 && argc != 3)
     rb_raise(rb_eArgError, "wrong number of argument (%d for 1 or 3)", argc);
   type = TYPE(argv[0]);
-  Data_Get_Struct(obj, gsl_integration_qawo_table, t);
+  TypedData_Get_Struct(obj, gsl_integration_qawo_table, &gsl_integration_qawo_table_data_type, t);
   if (type == T_FIXNUM || type == T_BIGNUM || type == T_FLOAT) {
     omega = NUM2DBL(argv[0]);
     L     = NUM2DBL(argv[1]);
@@ -772,7 +770,7 @@ static VALUE rb_gsl_integration_qawo_table_set_length(VALUE obj, VALUE L)
 {
   gsl_integration_qawo_table *t = NULL;
   Need_Float(L);
-  Data_Get_Struct(obj, gsl_integration_qawo_table, t);
+  TypedData_Get_Struct(obj, gsl_integration_qawo_table, &gsl_integration_qawo_table_data_type, t);
   gsl_integration_qawo_table_set_length(t, NUM2DBL(L));
   return obj;
 }
@@ -792,12 +790,12 @@ static VALUE rb_gsl_integration_qawo(int argc, VALUE *argv, VALUE obj)
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     if (argc < 2) rb_raise(rb_eArgError, "too few arguments");
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
     if (argc < 1) rb_raise(rb_eArgError, "too few arguments");
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -826,7 +824,7 @@ static int get_qawo_table(VALUE tt,
     flagt = 0;
     if (!rb_obj_is_kind_of(tt, cgsl_integration_qawo_table))
       rb_raise(rb_eTypeError, "Integration::QAWO_Table expected");
-    Data_Get_Struct(tt, gsl_integration_qawo_table, *t);
+    TypedData_Get_Struct(tt, gsl_integration_qawo_table, &gsl_integration_qawo_table_data_type, *t);
   }
   return flagt;
 }
@@ -845,12 +843,12 @@ static VALUE rb_gsl_integration_qawf(int argc, VALUE *argv, VALUE obj)
   case T_MODULE:  case T_CLASS:  case T_OBJECT:
     if (argc < 2) rb_raise(rb_eArgError, "too few arguments");
     CHECK_FUNCTION(argv[0]);
-    Data_Get_Struct(argv[0], gsl_function, F);
+    TypedData_Get_Struct(argv[0], gsl_function, &gsl_function_data_type, F);
     itmp = 1;
     break;
   default:
     if (argc < 1) rb_raise(rb_eArgError, "too few arguments");
-    Data_Get_Struct(obj, gsl_function, F);
+    TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
     itmp = 0;
     break;
   }
@@ -879,16 +877,16 @@ static VALUE rb_gsl_integration_qawf(int argc, VALUE *argv, VALUE obj)
     break;
   case 2:
     CHECK_WORKSPACE(vtmp[0]); CHECK_WORKSPACE(vtmp[1]);
-    Data_Get_Struct(vtmp[0], gsl_integration_workspace, w);
-    Data_Get_Struct(vtmp[1], gsl_integration_workspace, cw);
+    TypedData_Get_Struct(vtmp[0], gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
+    TypedData_Get_Struct(vtmp[1], gsl_integration_workspace, &gsl_integration_workspace_data_type, cw);
     flag = 0;
     break;
   case 3:
     CHECK_FIXNUM(vtmp[0]);
     CHECK_WORKSPACE(vtmp[1]); CHECK_WORKSPACE(vtmp[2]);
     limit = FIX2INT(vtmp[0]);
-    Data_Get_Struct(vtmp[1], gsl_integration_workspace, w);
-    Data_Get_Struct(vtmp[2], gsl_integration_workspace, cw);
+    TypedData_Get_Struct(vtmp[1], gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
+    TypedData_Get_Struct(vtmp[2], gsl_integration_workspace, &gsl_integration_workspace_data_type, cw);
     flag = 0;
     break;
   default:
@@ -926,50 +924,49 @@ static VALUE rb_gsl_integration_workspace_alloc(int argc, VALUE *argv,
   size_t limit;
   if (argc == 1) limit = FIX2INT(argv[0]);
   else limit = LIMIT_DEFAULT;
-  return Data_Wrap_Struct(klass, 0,
-                          gsl_integration_workspace_free,
-                          gsl_integration_workspace_alloc(limit));
+  return TypedData_Wrap_Struct(klass, &gsl_integration_workspace_data_type,
+                               gsl_integration_workspace_alloc(limit));
 }
 
 static VALUE rb_gsl_integration_workspace_limit(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   return INT2FIX(w->limit);
 }
 
 static VALUE rb_gsl_integration_workspace_size(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   return INT2FIX(w->size);
 }
 
 static VALUE rb_gsl_integration_workspace_nrmax(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   return INT2FIX(w->nrmax);
 }
 
 static VALUE rb_gsl_integration_workspace_i(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   return INT2FIX(w->i);
 }
 
 static VALUE rb_gsl_integration_workspace_maximum_level(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   return INT2FIX(w->maximum_level);
 }
 
 static VALUE rb_gsl_integration_workspace_to_a(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   return rb_ary_new3(5, INT2FIX(w->limit), INT2FIX(w->size), INT2FIX(w->nrmax),
                      INT2FIX(w->i), INT2FIX(w->maximum_level));
 }
@@ -978,9 +975,9 @@ static VALUE rb_gsl_integration_workspace_alist(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->alist, w->limit, 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_integration_workspace_blist(VALUE obj)
@@ -988,34 +985,34 @@ static VALUE rb_gsl_integration_workspace_blist(VALUE obj)
   gsl_integration_workspace *w = NULL;
   gsl_vector_view *v = NULL;
 
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->blist, w->limit, 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_integration_workspace_rlist(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->rlist, w->limit, 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_integration_workspace_elist(VALUE obj)
 {
   gsl_integration_workspace *w = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_integration_workspace, w);
+  TypedData_Get_Struct(obj, gsl_integration_workspace, &gsl_integration_workspace_data_type, w);
   v = rb_gsl_make_vector_view(w->elist, w->limit, 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_integration_glfixed_table_alloc(VALUE klass, VALUE n)
 {
   gsl_integration_glfixed_table *t;
   t = gsl_integration_glfixed_table_alloc(FIX2INT(n));
-  return Data_Wrap_Struct(cgsl_integration_glfixed_table, 0, gsl_integration_glfixed_table_free, t);
+  return TypedData_Wrap_Struct(cgsl_integration_glfixed_table, &gsl_integration_glfixed_table_data_type, t);
 }
 
 static VALUE rb_gsl_integration_glfixed(VALUE obj, VALUE aa, VALUE bb, VALUE tt)
@@ -1028,10 +1025,10 @@ static VALUE rb_gsl_integration_glfixed(VALUE obj, VALUE aa, VALUE bb, VALUE tt)
     rb_raise(rb_eTypeError, "Wrong arugment type (%s for GSL::Integration::Glfixed_table)",
              rb_class2name(CLASS_OF(tt)));
   }
-  Data_Get_Struct(tt, gsl_integration_glfixed_table, t);
+  TypedData_Get_Struct(tt, gsl_integration_glfixed_table, &gsl_integration_glfixed_table_data_type, t);
   a = NUM2DBL(aa);
   b = NUM2DBL(bb);
-  Data_Get_Struct(obj, gsl_function, f);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, f);
   res = gsl_integration_glfixed(f, a, b, t);
   return rb_float_new(res);
 }

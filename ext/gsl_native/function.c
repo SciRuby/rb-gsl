@@ -23,7 +23,7 @@ static VALUE rb_gsl_function_set_f(int argc, VALUE *argv, VALUE obj)
   gsl_function *F = NULL;
   VALUE ary, ary2;
   size_t i;
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(2);
     /*    (VALUE) F->params = ary;*/
@@ -79,7 +79,7 @@ static VALUE rb_gsl_function_alloc(int argc, VALUE *argv, VALUE klass)
   /*  (VALUE) f->params = rb_ary_new2(2);*/
   f->params = (void *) rb_ary_new2(2);
   rb_ary_store((VALUE) f->params, 1, Qnil);
-  obj = Data_Wrap_Struct(klass, gsl_function_mark, gsl_function_free, f);
+  obj = TypedData_Wrap_Struct(klass, &gsl_function_data_type, f);
   rb_gsl_function_set_f(argc, argv, obj);
   return obj;
 }
@@ -105,7 +105,7 @@ static VALUE rb_gsl_function_eval(VALUE obj, VALUE x)
   gsl_vector *v = NULL, *vnew = NULL;
   gsl_matrix *m = NULL, *mnew = NULL;
   size_t i, j, n;
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
   ary = (VALUE) F->params;
   proc = rb_ary_entry(ary, 0);
   params = rb_ary_entry(ary, 1);
@@ -169,7 +169,7 @@ static VALUE rb_gsl_function_eval(VALUE obj, VALUE x)
     }
 #endif
     if (VECTOR_P(x)) {
-      Data_Get_Struct(x, gsl_vector, v);
+      TypedData_Get_Struct(x, gsl_vector, &gsl_vector_data_type, v);
       vnew = gsl_vector_alloc(v->size);
       for (i = 0; i < v->size; i++) {
         x2 = rb_float_new(gsl_vector_get(v, i));
@@ -177,9 +177,9 @@ static VALUE rb_gsl_function_eval(VALUE obj, VALUE x)
         else result = rb_funcall(proc, RBGSL_ID_call, 2, x2, params);
         gsl_vector_set(vnew, i, NUM2DBL(result));
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     } else if (MATRIX_P(x)) {
-      Data_Get_Struct(x, gsl_matrix, m);
+      TypedData_Get_Struct(x, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (j = 0; j < m->size2; j++) {
@@ -189,7 +189,7 @@ static VALUE rb_gsl_function_eval(VALUE obj, VALUE x)
           gsl_matrix_set(mnew, i, j, NUM2DBL(result));
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       rb_raise(rb_eTypeError, "wrong argument type");
     }
@@ -203,7 +203,7 @@ static VALUE rb_gsl_function_arity(VALUE obj)
 {
   gsl_function *F = NULL;
   VALUE proc;
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
   proc = rb_ary_entry((VALUE) F->params, 0);
   return INT2FIX(rb_funcall(proc, RBGSL_ID_arity, 0));
 }
@@ -211,14 +211,14 @@ static VALUE rb_gsl_function_arity(VALUE obj)
 static VALUE rb_gsl_function_proc(VALUE obj)
 {
   gsl_function *F = NULL;
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
   return rb_ary_entry((VALUE) F->params, 0);
 }
 
 static VALUE rb_gsl_function_params(VALUE obj)
 {
   gsl_function *F = NULL;
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
   return rb_ary_entry((VALUE) F->params, 1);
 }
 
@@ -228,7 +228,7 @@ static VALUE rb_gsl_function_set_params(int argc, VALUE *argv, VALUE obj)
   VALUE ary, ary2;
   size_t i;
   if (argc == 0) return obj;
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
   ary = (VALUE) F->params;
   if (argc == 1) {
     rb_ary_store(ary, 1, argv[0]);
@@ -266,7 +266,7 @@ static VALUE rb_gsl_function_graph(int argc, VALUE *argv, VALUE obj)
       for (i = 0; i < n; i++)
         gsl_vector_set(v, i, NUM2DBL(rb_ary_entry(argv[0], i)));
     } else if (rb_obj_is_kind_of(argv[0], cgsl_vector)) {
-      Data_Get_Struct(argv[0], gsl_vector, v);
+      TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       flag = 0;
     } else {
@@ -279,7 +279,7 @@ static VALUE rb_gsl_function_graph(int argc, VALUE *argv, VALUE obj)
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
     break;
   }
-  Data_Get_Struct(obj, gsl_function, F);
+  TypedData_Get_Struct(obj, gsl_function, &gsl_function_data_type, F);
   ary = (VALUE) F->params;
   proc = rb_ary_entry(ary, 0);
   params = rb_ary_entry(ary, 1);
@@ -306,7 +306,7 @@ static VALUE rb_gsl_function_graph(int argc, VALUE *argv, VALUE obj)
 
 
 static double rb_gsl_function_fdf_f(double x, void *p);
-static void gsl_function_fdf_free(gsl_function_fdf *f);
+void gsl_function_fdf_free(gsl_function_fdf *f);
 
 static double rb_gsl_function_fdf_f(double x, void *p);
 static double rb_gsl_function_fdf_df(double x, void *p);
@@ -334,7 +334,7 @@ static void setfunc(int i, VALUE *argv, gsl_function_fdf *F)
   }
 }
 
-static void gsl_function_fdf_mark(gsl_function_fdf *f);
+void gsl_function_fdf_mark(gsl_function_fdf *f);
 static VALUE rb_gsl_function_fdf_new(int argc, VALUE *argv, VALUE klass)
 {
   gsl_function_fdf *F = NULL;
@@ -350,15 +350,15 @@ static VALUE rb_gsl_function_fdf_new(int argc, VALUE *argv, VALUE klass)
   rb_ary_store(ary, 2, Qnil);
   rb_ary_store(ary, 3, Qnil);
   for (i = 0; (int) i < argc; i++) setfunc(i, argv, F);
-  return Data_Wrap_Struct(klass, gsl_function_fdf_mark, gsl_function_fdf_free, F);
+  return TypedData_Wrap_Struct(klass, &gsl_function_fdf_data_type, F);
 }
 
-static void gsl_function_fdf_free(gsl_function_fdf *f)
+void gsl_function_fdf_free(gsl_function_fdf *f)
 {
   free((gsl_function_fdf *) f);
 }
 
-static void gsl_function_fdf_mark(gsl_function_fdf *f)
+void gsl_function_fdf_mark(gsl_function_fdf *f)
 {
   rb_gc_mark((VALUE) f->params);
 }
@@ -368,7 +368,7 @@ static VALUE rb_gsl_function_fdf_set(int argc, VALUE *argv, VALUE obj)
   gsl_function_fdf *F = NULL;
   VALUE ary;
   size_t i;
-  Data_Get_Struct(obj, gsl_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_function_fdf, &gsl_function_fdf_data_type, F);
   ary = (VALUE) F->params;
   rb_ary_store(ary, 2, Qnil);
   rb_ary_store(ary, 3, Qnil);
@@ -381,7 +381,7 @@ static VALUE rb_gsl_function_fdf_set_f(VALUE obj, VALUE procf)
   gsl_function_fdf *F = NULL;
   VALUE ary;
   CHECK_PROC(procf);
-  Data_Get_Struct(obj, gsl_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_function_fdf, &gsl_function_fdf_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -398,7 +398,7 @@ static VALUE rb_gsl_function_fdf_set_df(VALUE obj, VALUE procdf)
   gsl_function_fdf *F = NULL;
   VALUE ary;
   CHECK_PROC(procdf);
-  Data_Get_Struct(obj, gsl_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_function_fdf, &gsl_function_fdf_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -415,7 +415,7 @@ static VALUE rb_gsl_function_fdf_set_fdf(VALUE obj, VALUE procfdf)
   gsl_function_fdf *F = NULL;
   VALUE ary;
   CHECK_PROC(procfdf);
-  Data_Get_Struct(obj, gsl_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_function_fdf, &gsl_function_fdf_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -432,7 +432,7 @@ static VALUE rb_gsl_function_fdf_set_params(int argc, VALUE *argv, VALUE obj)
   gsl_function_fdf *F = NULL;
   VALUE ary, ary2;
   size_t i;
-  Data_Get_Struct(obj, gsl_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_function_fdf, &gsl_function_fdf_data_type, F);
   ary = (VALUE) F->params;
   if (argc == 0) return obj;
   if (argc == 1) {

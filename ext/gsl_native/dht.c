@@ -31,14 +31,14 @@ static VALUE rb_gsl_dht_alloc(int argc, VALUE *argv, VALUE klass)
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 3)", argc);
     break;
   }
-  return Data_Wrap_Struct(klass, 0, gsl_dht_free, t);
+  return TypedData_Wrap_Struct(klass, &gsl_dht_data_type, t);
 }
 
 static VALUE rb_gsl_dht_init(VALUE obj, VALUE nu, VALUE xmax)
 {
   gsl_dht *t = NULL;
   Need_Float(nu); Need_Float(xmax);
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   gsl_dht_init(t, NUM2DBL(nu), NUM2DBL(xmax));
   return obj;
 }
@@ -52,19 +52,19 @@ static VALUE rb_gsl_dht_apply(int argc, VALUE *argv, VALUE obj)
   VALUE ary;
   switch (argc) {
   case 2:
-    Data_Get_Struct(obj, gsl_dht, t);
+    TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
     ptr1 = get_vector_ptr(argv[0], &stride, &size);
     ptr2 = get_vector_ptr(argv[1], &stride, &size);
     return INT2FIX(gsl_dht_apply(t, ptr1, ptr2));
     break;
   case 1:
-    Data_Get_Struct(obj, gsl_dht, t);
+    TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
     if (VECTOR_P(argv[0])) {
-      Data_Get_Struct(argv[0], gsl_vector, vin);
+      TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, vin);
       ptr1 = vin->data;
       vout = gsl_vector_alloc(vin->size);
       ptr2 = vout->data;
-      ary = Data_Wrap_Struct(VECTOR_ROW_COL(argv[0]), 0, gsl_vector_free, vout);
+      ary = TypedData_Wrap_Struct(VECTOR_ROW_COL(argv[0]), &gsl_vector_data_type, vout);
 #ifdef HAVE_NARRAY_H
     } else if (NA_IsNArray(argv[0])) {
       struct NARRAY *na;
@@ -106,7 +106,7 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
   int nn;
   VALUE ary;
   double val;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   if (CLASS_OF(n) == rb_cRange) n = rb_gsl_range2ary(n);
   switch (TYPE(n)) {
   case T_FIXNUM:
@@ -125,14 +125,14 @@ static VALUE rb_gsl_dht_xk_sample(VALUE obj, VALUE n,
     break;
   default:
     if (VECTOR_INT_P(n)) {
-      Data_Get_Struct(n, gsl_vector_int, vi);
+      TypedData_Get_Struct(n, gsl_vector_int, &gsl_vector_int_data_type, vi);
       v = gsl_vector_alloc(vi->size);
       for (i = 0; i < v->size; i++) {
         nn = gsl_vector_int_get(vi, i);
         val = (*sample)(t, nn);
         gsl_vector_set(v, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
 #ifdef HAVE_NARRAY_H
     } else if (NA_IsNArray(n)) {
       struct NARRAY *na;
@@ -187,27 +187,27 @@ static VALUE rb_gsl_dht_j(VALUE obj)
 {
   gsl_dht *t = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   v = rb_gsl_make_vector_view(t->j, (t->size+2), 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_dht_zero(VALUE obj)
 {
   gsl_dht *t = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   v = rb_gsl_make_vector_view(t->j+1, (t->size+1), 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_dht_Jjj(VALUE obj)
 {
   gsl_dht *t = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   v = rb_gsl_make_vector_view(t->Jjj, t->size*(t->size+1)/2, 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_dht_sample(int argc, VALUE *argv, VALUE obj)
@@ -216,7 +216,7 @@ static VALUE rb_gsl_dht_sample(int argc, VALUE *argv, VALUE obj)
   gsl_matrix *mm = NULL;
   size_t n, m;
   double val;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   switch (argc) {
   case 0:
     mm = gsl_matrix_alloc(t->size, t->size);
@@ -226,7 +226,7 @@ static VALUE rb_gsl_dht_sample(int argc, VALUE *argv, VALUE obj)
         gsl_matrix_set(mm, n, m, val);
       }
     }
-    return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mm);
+    return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mm);
     break;
   case 2:
     n = FIX2INT(argv[0]);
@@ -247,7 +247,7 @@ static VALUE rb_gsl_dht_num(int argc, VALUE *argv, VALUE obj)
   gsl_matrix *mm = NULL;
   size_t n, m;
   double val;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   switch (argc) {
   case 0:
     mm = gsl_matrix_alloc(t->size, t->size);
@@ -257,7 +257,7 @@ static VALUE rb_gsl_dht_num(int argc, VALUE *argv, VALUE obj)
         gsl_matrix_set(mm, n, m, val);
       }
     }
-    return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mm);
+    return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mm);
     break;
   case 2:
     n = FIX2INT(argv[0]);
@@ -276,45 +276,45 @@ static VALUE rb_gsl_dht_J2(VALUE obj)
 {
   gsl_dht *t = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   v = rb_gsl_make_vector_view(t->J2, t->size+1, 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_dht_den(VALUE obj)
 {
   gsl_dht *t = NULL;
   gsl_vector_view *v = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   v = rb_gsl_make_vector_view(t->J2+1, t->size, 1);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, free, v);
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_view_data_type, v);
 }
 
 static VALUE rb_gsl_dht_size(VALUE obj)
 {
   gsl_dht *t = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   return INT2FIX(t->size);
 }
 
 static VALUE rb_gsl_dht_nu(VALUE obj)
 {
   gsl_dht *t = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   return rb_float_new(t->nu);
 }
 
 static VALUE rb_gsl_dht_xmax(VALUE obj)
 {
   gsl_dht *t = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   return rb_float_new(t->xmax);
 }
 
 static VALUE rb_gsl_dht_kmax(VALUE obj)
 {
   gsl_dht *t = NULL;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   return rb_float_new(t->kmax);
 }
 
@@ -324,7 +324,7 @@ static VALUE rb_gsl_dht_coef(int argc, VALUE *argv, VALUE obj)
   gsl_matrix *mm = NULL;
   size_t n, m;
   double val;
-  Data_Get_Struct(obj, gsl_dht, t);
+  TypedData_Get_Struct(obj, gsl_dht, &gsl_dht_data_type, t);
   switch (argc) {
   case 0:
     mm = gsl_matrix_alloc(t->size, t->size);
@@ -335,7 +335,7 @@ static VALUE rb_gsl_dht_coef(int argc, VALUE *argv, VALUE obj)
         gsl_matrix_set(mm, n, m, val);
       }
     }
-    return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mm);
+    return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mm);
     break;
   case 2:
     n = FIX2INT(argv[0]);

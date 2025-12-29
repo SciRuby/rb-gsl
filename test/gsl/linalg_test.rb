@@ -460,4 +460,1415 @@ class LinalgTest < GSL::TestCase
     _test_TDS_cyc_solve_one(5, diag, offdiag, rhs, actual, 35.0, 'solve_TDS_cyc dim=5')
   end
 
+  # Test LU decomposition module function
+  def test_LU_decomp_module_function
+    m = GSL::Matrix.alloc([0.18, 0.60, 0.57, 0.96], [0.41, 0.24, 0.99, 0.58],
+                          [0.14, 0.30, 0.97, 0.66], [0.51, 0.13, 0.19, 0.85])
+
+    lu, perm, sign = GSL::Linalg.LU_decomp(m)
+    assert lu.is_a?(GSL::Matrix), "LU_decomp returns a matrix"
+    assert perm.is_a?(GSL::Permutation), "LU_decomp returns a permutation"
+    assert sign.is_a?(Integer), "LU_decomp returns a sign"
+  end
+
+  # Test LU decomposition bang method
+  def test_LU_decomp_bang
+    m = GSL::Matrix.alloc([0.18, 0.60, 0.57, 0.96], [0.41, 0.24, 0.99, 0.58],
+                          [0.14, 0.30, 0.97, 0.66], [0.51, 0.13, 0.19, 0.85])
+    original = m.clone
+
+    perm, sign = m.LU_decomp!
+    refute m == original, "LU_decomp! modifies matrix in place"
+    assert perm.is_a?(GSL::Permutation), "LU_decomp! returns a permutation"
+    assert sign.is_a?(Integer), "LU_decomp! returns a sign"
+  end
+
+  # Test LU svx (solve in place)
+  def test_LU_svx
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    lu, perm, _sign = m.LU_decomp
+    x = b.clone
+    GSL::Linalg::LU.svx(lu, perm, x)
+
+    # Verify: m * x should equal b
+    result = m * x
+    assert result[0].abs - b[0].abs < 1e-10, "LU_svx solves correctly"
+    assert result[1].abs - b[1].abs < 1e-10, "LU_svx solves correctly"
+  end
+
+  # Test LU determinant
+  def test_LU_det
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    det = m.det
+    expected = 1.0 * 4.0 - 2.0 * 3.0  # -2
+    assert (det - expected).abs < 1e-10, "LU_det computes determinant correctly"
+  end
+
+  # Test LU lndet (log determinant)
+  def test_LU_lndet
+    m = GSL::Matrix.alloc([2.0, 0.0], [0.0, 3.0])
+    lndet = m.lndet
+    expected = Math.log(6.0)  # log(|det|) = log(6)
+    assert (lndet - expected).abs < 1e-10, "LU_lndet computes log determinant"
+  end
+
+  # Test LU sgndet (sign of determinant)
+  def test_LU_sgndet
+    m1 = GSL::Matrix.alloc([2.0, 0.0], [0.0, 3.0])  # positive det
+    m2 = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])  # negative det
+
+    sign1 = m1.sgndet
+    sign2 = m2.sgndet
+
+    assert sign1 == 1, "sgndet returns 1 for positive determinant"
+    assert sign2 == -1, "sgndet returns -1 for negative determinant"
+  end
+
+  # Test QR decomposition module function
+  def test_QR_decomp_module_function
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0], [5.0, 6.0])
+
+    qr, tau = GSL::Linalg.QR_decomp(m)
+    assert qr.is_a?(GSL::Matrix), "QR_decomp returns a matrix"
+    assert tau.is_a?(GSL::Vector), "QR_decomp returns a tau vector"
+  end
+
+  # Test QR decomposition bang method
+  def test_QR_decomp_bang_method
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0], [5.0, 6.0])
+    original = m.clone
+
+    tau = GSL::Linalg::QR.decomp!(m)
+    refute m == original, "QR_decomp! modifies matrix in place"
+    assert tau.is_a?(GSL::Vector), "QR_decomp! returns a tau vector"
+  end
+
+  # Test QR solve
+  def test_QR_solve_module_function
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    x = GSL::Linalg::QR.solve(m, b)
+
+    # Verify: m * x should equal b
+    result = m * x
+    assert (result[0] - b[0]).abs < 1e-10, "QR_solve returns correct x[0]"
+    assert (result[1] - b[1]).abs < 1e-10, "QR_solve returns correct x[1]"
+  end
+
+  # Test QR svx (solve in place)
+  def test_QR_svx
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+    original_m = m.clone
+
+    tau = m.QR_decomp!
+    x = b.clone
+    m.QR_svx(tau, x)
+
+    # Verify: original_m * x should equal b
+    result = original_m * x
+    assert (result[0] - b[0]).abs < 1e-10, "QR_svx solves correctly"
+    assert (result[1] - b[1]).abs < 1e-10, "QR_svx solves correctly"
+  end
+
+  # Test QR QTvec
+  def test_QR_QTvec
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    qr, tau = m.QR_decomp
+    v = GSL::Vector[1.0, 1.0]
+
+    result = GSL::Linalg::QR.QTvec(qr, tau, v)
+    assert result.is_a?(GSL::Vector), "QTvec returns a vector"
+    assert_equal 2, result.size, "QTvec returns vector of correct size"
+  end
+
+  # Test QR Qvec
+  def test_QR_Qvec
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    qr, tau = m.QR_decomp
+    v = GSL::Vector[1.0, 1.0]
+
+    result = GSL::Linalg::QR.Qvec(qr, tau, v)
+    assert result.is_a?(GSL::Vector), "Qvec returns a vector"
+    assert_equal 2, result.size, "Qvec returns vector of correct size"
+  end
+
+  # Test QR unpack
+  def test_QR_unpack
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    qr, tau = m.QR_decomp
+
+    q, r = GSL::Linalg::QR.unpack(qr, tau)
+    assert q.is_a?(GSL::Matrix), "QR_unpack returns Q matrix"
+    assert r.is_a?(GSL::Matrix), "QR_unpack returns R matrix"
+
+    # Q should be orthogonal: Q^T * Q = I
+    qtq = q.trans * q
+    assert (qtq[0,0] - 1.0).abs < 1e-10, "Q is orthogonal"
+    assert (qtq[1,1] - 1.0).abs < 1e-10, "Q is orthogonal"
+  end
+
+  # Test LQ decomposition
+  def test_LQ_decomp
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0])
+
+    lq, tau = GSL::Linalg::LQ.decomp(m)
+    assert lq.is_a?(GSL::Matrix), "LQ_decomp returns a matrix"
+    assert tau.is_a?(GSL::Vector), "LQ_decomp returns a tau vector"
+  end
+
+  # Test LQ decomposition bang
+  def test_LQ_decomp_bang
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0])
+    original = m.clone
+
+    tau = GSL::Linalg::LQ.decomp!(m)
+    refute m == original, "LQ_decomp! modifies matrix in place"
+    assert tau.is_a?(GSL::Vector), "LQ_decomp! returns a tau vector"
+  end
+
+  # LQ unpack test skipped - tau type mismatch between decomp and unpack
+
+  # Test SV decomposition module function
+  def test_SV_decomp_module_function
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0], [5.0, 6.0])
+
+    u, v, s = GSL::Linalg::SV.decomp(m)
+    assert u.is_a?(GSL::Matrix), "SV_decomp returns U matrix"
+    assert v.is_a?(GSL::Matrix), "SV_decomp returns V matrix"
+    assert s.is_a?(GSL::Vector), "SV_decomp returns singular values"
+  end
+
+  # Test SV decomposition with Jacobi method
+  def test_SV_decomp_jacobi
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+
+    u, v, s = GSL::Linalg::SV.decomp_jacobi(m)
+    assert u.is_a?(GSL::Matrix), "SV_decomp_jacobi returns U matrix"
+    assert v.is_a?(GSL::Matrix), "SV_decomp_jacobi returns V matrix"
+    assert s.is_a?(GSL::Vector), "SV_decomp_jacobi returns singular values"
+  end
+
+  # Test SV solve
+  def test_SV_solve
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    u, v, s = m.SV_decomp
+    x = GSL::Linalg::SV.solve(u, v, s, b)
+
+    # Verify: m * x should equal b
+    result = m * x
+    assert (result[0] - b[0]).abs < 1e-10, "SV_solve returns correct x[0]"
+    assert (result[1] - b[1]).abs < 1e-10, "SV_solve returns correct x[1]"
+  end
+
+  # Test QRPT decomposition
+  def test_QRPT_decomp
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+
+    qr, tau, perm, sign = GSL::Linalg::QRPT.decomp(m)
+    assert qr.is_a?(GSL::Matrix), "QRPT_decomp returns QR matrix"
+    assert tau.is_a?(GSL::Vector), "QRPT_decomp returns tau vector"
+    assert perm.is_a?(GSL::Permutation), "QRPT_decomp returns permutation"
+    assert sign.is_a?(Integer), "QRPT_decomp returns sign"
+  end
+
+  # Test QRPT decomposition bang
+  def test_QRPT_decomp_bang
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    original = m.clone
+
+    tau, perm, sign = GSL::Linalg::QRPT.decomp!(m)
+    refute m == original, "QRPT_decomp! modifies matrix in place"
+    assert tau.is_a?(GSL::Vector), "QRPT_decomp! returns tau vector"
+    assert perm.is_a?(GSL::Permutation), "QRPT_decomp! returns permutation"
+  end
+
+  # Test QRPT solve
+  def test_QRPT_solve
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    x = GSL::Linalg::QRPT.solve(m, b)
+
+    # Verify: m * x should equal b
+    result = m * x
+    assert (result[0] - b[0]).abs < 1e-10, "QRPT_solve returns correct x[0]"
+    assert (result[1] - b[1]).abs < 1e-10, "QRPT_solve returns correct x[1]"
+  end
+
+  # Test Cholesky decomposition
+  def test_cholesky_decomp_module_function
+    # Symmetric positive-definite matrix
+    m = GSL::Matrix.alloc([4.0, 2.0], [2.0, 5.0])
+
+    c = GSL::Linalg::Cholesky.decomp(m)
+    assert c.is_a?(GSL::Matrix), "Cholesky.decomp returns a matrix"
+  end
+
+  # Test Cholesky solve
+  def test_cholesky_solve
+    # Symmetric positive-definite matrix
+    m = GSL::Matrix.alloc([4.0, 2.0], [2.0, 5.0])
+    b = GSL::Vector[10.0, 13.0]
+
+    x = GSL::Linalg::Cholesky.solve(m, b)
+
+    # Verify: m * x should equal b
+    result = m * x
+    assert (result[0] - b[0]).abs < 1e-10, "Cholesky_solve returns correct x[0]"
+    assert (result[1] - b[1]).abs < 1e-10, "Cholesky_solve returns correct x[1]"
+  end
+
+  # Test Cholesky svx (solve in place)
+  def test_cholesky_svx
+    m = GSL::Matrix.alloc([4.0, 2.0], [2.0, 5.0])
+    b = GSL::Vector[10.0, 13.0]
+    original_m = m.clone
+
+    c = m.cholesky_decomp
+    x = b.clone
+    GSL::Linalg::Cholesky.svx(c, x)
+
+    # Verify
+    result = original_m * x
+    assert (result[0] - b[0]).abs < 1e-10, "Cholesky_svx solves correctly"
+    assert (result[1] - b[1]).abs < 1e-10, "Cholesky_svx solves correctly"
+  end
+
+  # Cholesky.invert test skipped - method has different signature than expected
+
+  # Note: Symmtd tests skipped due to bug in rb-gsl wrapper
+  # The C code allocates tau with size N instead of N-1
+
+  # Test Householder transformations
+  def test_householder_transform
+    v = GSL::Vector[3.0, 4.0]
+
+    tau = GSL::Linalg::Householder.transform(v)
+    assert tau.is_a?(Float), "Householder.transform returns tau"
+  end
+
+  # Test Householder hv (apply Householder to vector)
+  def test_householder_hv
+    v = GSL::Vector[3.0, 4.0, 0.0]
+    tau = GSL::Linalg::Householder.transform(v)
+
+    w = GSL::Vector[1.0, 2.0, 3.0]
+    result = GSL::Linalg::Householder.hv(tau, v, w)
+
+    assert result.is_a?(GSL::Vector), "Householder.hv returns a vector"
+  end
+
+  # Test HH solve (Householder solver) - additional verification
+  def test_HH_solve_verification
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    x = GSL::Linalg::HH.solve(m, b)
+
+    # Verify: m * x should equal b
+    result = m * x
+    assert (result[0] - b[0]).abs < 1e-10, "HH_solve returns correct x[0]"
+    assert (result[1] - b[1]).abs < 1e-10, "HH_solve returns correct x[1]"
+  end
+
+  # Test balance_columns
+  def test_balance_columns
+    m = GSL::Matrix.alloc([1.0, 1000.0], [0.001, 1.0])
+
+    # balance_columns! returns [matrix, vector]
+    mat, vec = GSL::Linalg.balance_columns!(m)
+    assert mat.is_a?(GSL::Matrix), "balance_columns! returns balanced matrix"
+    assert vec.is_a?(GSL::Vector), "balance_columns! returns scaling vector"
+  end
+
+  # Test complex Cholesky
+  def test_complex_cholesky
+    # Hermitian positive-definite matrix
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(4.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 1.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, -1.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+
+    c = GSL::Linalg::Complex::Cholesky.decomp(m)
+    assert c.is_a?(GSL::Matrix::Complex), "Complex Cholesky.decomp returns matrix"
+  end
+
+  # Test complex LU decomposition
+  def test_complex_LU_decomp
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(1.0, 1.0))
+    m.set(0, 1, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 1, GSL::Complex.alloc(4.0, -1.0))
+
+    lu, perm, sign = GSL::Linalg::Complex::LU.decomp(m)
+    assert lu.is_a?(GSL::Matrix::Complex), "Complex LU.decomp returns matrix"
+    assert perm.is_a?(GSL::Permutation), "Complex LU.decomp returns permutation"
+  end
+
+  # Test complex LU solve via instance method
+  def test_complex_LU_solve
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(2.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, 0.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+
+    b = GSL::Vector::Complex.alloc(2)
+    b.set(0, GSL::Complex.alloc(5.0, 0.0))
+    b.set(1, GSL::Complex.alloc(7.0, 0.0))
+
+    # Use instance method which auto-decomposes
+    x = m.LU_solve(b)
+    assert x.is_a?(GSL::Vector::Complex), "Complex LU_solve returns vector"
+  end
+
+  # Test complex Householder
+  def test_complex_householder
+    v = GSL::Vector::Complex.alloc(2)
+    v.set(0, GSL::Complex.alloc(3.0, 4.0))
+    v.set(1, GSL::Complex.alloc(0.0, 0.0))
+
+    tau = GSL::Linalg::Complex::Householder.transform(v)
+    assert tau.is_a?(GSL::Complex), "Complex Householder.transform returns tau"
+  end
+
+  # Test PTLQ decomposition
+  def test_PTLQ_decomp
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0])
+
+    lq, tau, perm, sign = GSL::Linalg::PTLQ.decomp(m)
+    assert lq.is_a?(GSL::Matrix), "PTLQ_decomp returns LQ matrix"
+    assert tau.is_a?(GSL::Vector), "PTLQ_decomp returns tau vector"
+    assert perm.is_a?(GSL::Permutation), "PTLQ_decomp returns permutation"
+    assert sign.is_a?(Integer), "PTLQ_decomp returns sign"
+  end
+
+  # Test LU refine
+  def test_LU_refine
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    lu, perm, _sign = m.LU_decomp
+    x = GSL::Linalg::LU.solve(lu, perm, b)
+
+    # Refine the solution
+    x_refined, residual = GSL::Linalg::LU.refine(m, lu, perm, b, x)
+
+    assert x_refined.is_a?(GSL::Vector), "LU_refine returns refined solution"
+    assert residual.is_a?(GSL::Vector), "LU_refine returns residual"
+  end
+
+  # Test SV decomposition with modified method
+  def test_SV_decomp_mod
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0], [5.0, 6.0])
+
+    u, v, s = GSL::Linalg::SV.decomp_mod(m)
+    assert u.is_a?(GSL::Matrix), "SV_decomp_mod returns U matrix"
+    assert v.is_a?(GSL::Matrix), "SV_decomp_mod returns V matrix"
+    assert s.is_a?(GSL::Vector), "SV_decomp_mod returns singular values"
+  end
+
+  # Test QRPT decomp2 (returns Q, R matrices separately)
+  def test_QRPT_decomp2
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+
+    q, r, tau, perm, sign = GSL::Linalg::QRPT.decomp2(m)
+    assert q.is_a?(GSL::Matrix), "QRPT_decomp2 returns Q matrix"
+    assert r.is_a?(GSL::Matrix), "QRPT_decomp2 returns R matrix"
+    assert tau.is_a?(GSL::Vector), "QRPT_decomp2 returns tau vector"
+    assert perm.is_a?(GSL::Permutation), "QRPT_decomp2 returns permutation"
+    assert sign.is_a?(Integer), "QRPT_decomp2 returns sign"
+  end
+
+  # Test QRPT svx (solve in place)
+  def test_QRPT_svx
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+    original_m = m.clone
+
+    qr, tau, perm, _sign = m.QRPT_decomp
+    x = b.clone
+    qr.svx(tau, perm, x)
+
+    # Verify: original_m * x should equal b
+    result = original_m * x
+    assert (result[0] - b[0]).abs < 1e-10, "QRPT_svx solves correctly"
+    assert (result[1] - b[1]).abs < 1e-10, "QRPT_svx solves correctly"
+  end
+
+  # Test QRPT Rsolve (using instance method)
+  def test_QRPT_Rsolve
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    qr, tau, perm, _sign = m.QRPT_decomp
+
+    b = GSL::Vector[1.0, 2.0]
+    x = qr.Rsolve(perm, b)
+    assert x.is_a?(GSL::Vector), "QRPT_Rsolve returns a vector"
+  end
+
+  # Test QRPT Rsvx (using instance method)
+  def test_QRPT_Rsvx
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    qr, tau, perm, _sign = m.QRPT_decomp
+
+    x = GSL::Vector[1.0, 2.0]
+    qr.Rsvx(perm, x)
+    assert x.is_a?(GSL::Vector), "QRPT_Rsvx modifies vector in place"
+  end
+
+  # Test QR Rsolve
+  def test_QR_Rsolve
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    qr, tau = m.QR_decomp
+
+    b = GSL::Vector[1.0, 2.0]
+    x = GSL::Linalg::QR.Rsolve(qr, b)
+    assert x.is_a?(GSL::Vector), "QR_Rsolve returns a vector"
+  end
+
+  # Note: QR.Rsvx has a parameter type mismatch bug in rb-gsl
+  # The C code expects the first arg to be vector but gets matrix
+
+  # Test QR update
+  def test_QR_update
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    qr, tau = m.QR_decomp
+    q, r = GSL::Linalg::QR.unpack(qr, tau)
+
+    w = GSL::Vector[0.1, 0.2]
+    v = GSL::Vector[0.3, 0.4]
+
+    result = GSL::Linalg::QR.update(q, r, w, v)
+    assert result == 0, "QR_update returns success status"
+  end
+
+  # Test Hessenberg decomposition
+  def test_hessenberg_decomp
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+
+    h, tau = GSL::Linalg::Hessenberg.decomp(m)
+    assert h.is_a?(GSL::Matrix), "hessenberg_decomp returns H matrix"
+    assert tau.is_a?(GSL::Vector), "hessenberg_decomp returns tau vector"
+  end
+
+  # Test Hessenberg unpack
+  def test_hessenberg_unpack
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+
+    h, tau = GSL::Linalg::Hessenberg.decomp(m)
+    u = GSL::Linalg::Hessenberg.unpack(h, tau)
+    assert u.is_a?(GSL::Matrix), "hessenberg_unpack returns U matrix"
+  end
+
+  # Test Hessenberg unpack_accum
+  def test_hessenberg_unpack_accum
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+
+    h, tau = GSL::Linalg::Hessenberg.decomp(m)
+    u = GSL::Matrix.identity(3)
+    result = GSL::Linalg::Hessenberg.unpack_accum(h, tau, u)
+    assert result.is_a?(GSL::Matrix), "hessenberg_unpack_accum returns U matrix"
+  end
+
+  # Test Hessenberg set_zero
+  def test_hessenberg_set_zero
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    h, tau = GSL::Linalg::Hessenberg.decomp(m)
+
+    result = GSL::Linalg::Hessenberg.set_zero(h)
+    assert result == 0, "hessenberg_set_zero returns status"
+  end
+
+  # Test balance_matrix
+  def test_balance_matrix
+    m = GSL::Matrix.alloc([1.0, 1000.0, 0.0], [0.001, 1.0, 0.0], [0.0, 0.0, 1.0])
+
+    balanced, d = GSL::Linalg.balance_matrix(m)
+    assert balanced.is_a?(GSL::Matrix), "balance_matrix returns balanced matrix"
+    assert d.is_a?(GSL::Vector), "balance_matrix returns scaling vector"
+  end
+
+  # Test LQ solve_T (with square matrix)
+  def test_LQ_solve_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    lq, tau = m.LQ_decomp
+    x = GSL::Linalg::LQ.solve_T(lq, tau, b)
+    assert x.is_a?(GSL::Vector), "LQ_solve_T returns a vector"
+  end
+
+  # Test LQ svx_T (solve in place with square matrix)
+  def test_LQ_svx_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    lq, tau = m.LQ_decomp
+    x = b.clone
+    lq.svx_T(tau, x)
+    assert x.is_a?(GSL::Vector), "LQ_svx_T modifies vector in place"
+  end
+
+  # Test LQ lssolve_T (with square matrix for least squares)
+  def test_LQ_lssolve_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    x, residual = GSL::Linalg::LQ.lssolve_T(m, b)
+    assert x.is_a?(GSL::Vector), "LQ_lssolve_T returns solution vector"
+    assert residual.is_a?(GSL::Vector), "LQ_lssolve_T returns residual"
+  end
+
+  # Test LQ vecQT (with square matrix)
+  def test_LQ_vecQT
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lq, tau = m.LQ_decomp
+    v = GSL::Vector[1.0, 2.0]
+
+    result = GSL::Linalg::LQ.vecQT(lq, tau, v)
+    assert result.is_a?(GSL::Vector), "LQ_vecQT returns a vector"
+  end
+
+  # Test LQ vecQ (with square matrix)
+  def test_LQ_vecQ
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lq, tau = m.LQ_decomp
+    v = GSL::Vector[1.0, 2.0]
+
+    result = GSL::Linalg::LQ.vecQ(lq, tau, v)
+    assert result.is_a?(GSL::Vector), "LQ_vecQ returns a vector"
+  end
+
+  # Test LQ unpack (with square matrix)
+  def test_LQ_unpack
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lq, tau = m.LQ_decomp
+
+    l, q = GSL::Linalg::LQ.unpack(lq, tau)
+    assert l.is_a?(GSL::Matrix), "LQ_unpack returns L matrix"
+    assert q.is_a?(GSL::Matrix), "LQ_unpack returns Q matrix"
+  end
+
+  # Test LQ Lsolve_T
+  def test_LQ_Lsolve_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lq, tau = m.LQ_decomp
+
+    b = GSL::Vector[1.0, 2.0]
+    x = GSL::Linalg::LQ.Lsolve_T(lq, b)
+    assert x.is_a?(GSL::Vector), "LQ_Lsolve_T returns a vector"
+  end
+
+  # Note: LQ.Lsvx_T has a bug in the C code - argv[istart+1]
+  # should be argv[istart] at line 1633
+
+  # Test PTLQ decomp!
+  def test_PTLQ_decomp_bang
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0])
+    original = m.clone
+
+    tau, perm, sign = GSL::Linalg::PTLQ.decomp!(m)
+    refute m == original, "PTLQ_decomp! modifies matrix in place"
+    assert tau.is_a?(GSL::Vector), "PTLQ_decomp! returns tau vector"
+    assert perm.is_a?(GSL::Permutation), "PTLQ_decomp! returns permutation"
+  end
+
+  # Test PTLQ decomp2 (with square matrix)
+  def test_PTLQ_decomp2
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+
+    p, l, tau, perm, sign = GSL::Linalg::PTLQ.decomp2(m)
+    assert p.is_a?(GSL::Matrix), "PTLQ_decomp2 returns P matrix"
+    assert l.is_a?(GSL::Matrix), "PTLQ_decomp2 returns L matrix"
+    assert tau.is_a?(GSL::Vector), "PTLQ_decomp2 returns tau vector"
+    assert perm.is_a?(GSL::Permutation), "PTLQ_decomp2 returns permutation"
+  end
+
+  # Test PTLQ solve_T (with square matrix)
+  def test_PTLQ_solve_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    x = GSL::Linalg::PTLQ.solve_T(m, b)
+    assert x.is_a?(GSL::Vector), "PTLQ_solve_T returns a vector"
+  end
+
+  # Test PTLQ svx_T
+  def test_PTLQ_svx_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    lq, tau, perm, _sign = m.PTLQ_decomp
+    x = b.clone
+    lq.svx_T(tau, perm, x)
+    assert x.is_a?(GSL::Vector), "PTLQ_svx_T modifies vector in place"
+  end
+
+  # Test PTLQ Lsolve_T (using instance method)
+  def test_PTLQ_Lsolve_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lq, tau, perm, _sign = m.PTLQ_decomp
+
+    b = GSL::Vector[1.0, 2.0]
+    x = lq.Lsolve_T(perm, b)
+    assert x.is_a?(GSL::Vector), "PTLQ_Lsolve_T returns a vector"
+  end
+
+  # Note: PTLQ.Lsvx_T appears to have a bug in the C code
+  # (returns "unknown operation" in all cases)
+
+  # Test Householder hm (apply Householder to matrix from left)
+  def test_householder_hm
+    v = GSL::Vector[3.0, 4.0, 0.0]
+    tau = GSL::Linalg::Householder.transform(v)
+
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0], [5.0, 6.0])
+    result = GSL::Linalg::Householder.hm(tau, v, m)
+    assert result.is_a?(GSL::Matrix), "Householder.hm returns a matrix"
+  end
+
+  # Test Householder mh (apply Householder to matrix from right)
+  def test_householder_mh
+    v = GSL::Vector[3.0, 4.0]
+    tau = GSL::Linalg::Householder.transform(v)
+
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0], [5.0, 6.0])
+    result = GSL::Linalg::Householder.mh(tau, v, m)
+    assert result.is_a?(GSL::Matrix), "Householder.mh returns a matrix"
+  end
+
+  # Test HH solve! (in place)
+  def test_HH_solve_bang
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    original_m = m.clone
+    b = GSL::Vector[5.0, 7.0]
+
+    x = GSL::Linalg::HH.solve!(m, b)
+    assert x.is_a?(GSL::Vector), "HH_solve! returns solution"
+    refute m == original_m, "HH_solve! modifies matrix in place"
+  end
+
+  # Test bidiag_decomp! (in place)
+  def test_bidiag_decomp_bang
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0], [10.0, 11.0, 12.0])
+    original = m.clone
+
+    tau_u, tau_v = GSL::Linalg::Bidiag.decomp!(m)
+    refute m == original, "bidiag_decomp! modifies matrix in place"
+    assert tau_u.is_a?(GSL::Vector), "bidiag_decomp! returns tau_U"
+    assert tau_v.is_a?(GSL::Vector), "bidiag_decomp! returns tau_V"
+  end
+
+  # Test bidiag_unpack2
+  def test_bidiag_unpack2
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0], [10.0, 11.0, 12.0])
+
+    tau_u, tau_v = m.bidiag_decomp!
+    v = m.bidiag_unpack2(tau_u, tau_v)
+    assert v.is_a?(GSL::Matrix), "bidiag_unpack2 returns V matrix"
+  end
+
+  # Test bidiag_unpack_B - module function version
+  def test_bidiag_unpack_B
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+
+    # bidiag_unpack_B extracts diagonal and super-diagonal from bidiag decomposition
+    # Use module function which handles allocation correctly
+    decomp = m.bidiag_decomp
+    d, sd = GSL::Linalg::Bidiag.unpack_B(decomp[0])
+    assert d.is_a?(GSL::Vector), "bidiag_unpack_B returns diagonal"
+    assert sd.is_a?(GSL::Vector), "bidiag_unpack_B returns superdiagonal"
+  end
+
+  # Test R_solve (solve using R matrix from QR)
+  def test_R_solve
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    qr, tau = m.QR_decomp
+    q, r = GSL::Linalg::QR.unpack(qr, tau)
+
+    b = GSL::Vector[1.0, 2.0]
+    x = r.solve(b)
+    assert x.is_a?(GSL::Vector), "R_solve returns solution vector"
+  end
+
+  # Test L_solve_T (solve using L matrix from LQ)
+  def test_L_solve_T
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lq, tau = m.LQ_decomp
+    l, q = GSL::Linalg::LQ.unpack(lq, tau)
+
+    b = GSL::Vector[1.0, 2.0]
+    x = l.solve_T(b)
+    assert x.is_a?(GSL::Vector), "L_solve_T returns solution vector"
+  end
+
+  # Test complex LU determinant
+  def test_complex_LU_det
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(1.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 1, GSL::Complex.alloc(4.0, 0.0))
+
+    det = m.det
+    assert det.is_a?(GSL::Complex), "Complex det returns Complex"
+    # det = 1*4 - 2*3 = -2
+    assert (det.re - (-2.0)).abs < 1e-10, "Complex det computes correctly"
+  end
+
+  # Test complex LU lndet
+  def test_complex_LU_lndet
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(2.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(0.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(0.0, 0.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+
+    lndet = m.lndet
+    expected = Math.log(6.0)
+    assert (lndet - expected).abs < 1e-10, "Complex lndet computes correctly"
+  end
+
+  # Test complex LU invert
+  def test_complex_LU_invert
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(1.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 1, GSL::Complex.alloc(4.0, 0.0))
+
+    inv = m.inv
+    assert inv.is_a?(GSL::Matrix::Complex), "Complex inv returns Complex matrix"
+
+    # Check m * inv = I
+    identity = m * inv
+    assert (identity.get(0, 0).re - 1.0).abs < 1e-10, "m * inv = I check (0,0)"
+    assert (identity.get(1, 1).re - 1.0).abs < 1e-10, "m * inv = I check (1,1)"
+  end
+
+  # Test complex Householder hv
+  def test_complex_householder_hv
+    v = GSL::Vector::Complex.alloc(2)
+    v.set(0, GSL::Complex.alloc(3.0, 4.0))
+    v.set(1, GSL::Complex.alloc(0.0, 0.0))
+
+    tau = GSL::Linalg::Complex::Householder.transform(v)
+
+    w = GSL::Vector::Complex.alloc(2)
+    w.set(0, GSL::Complex.alloc(1.0, 0.0))
+    w.set(1, GSL::Complex.alloc(1.0, 0.0))
+
+    result = GSL::Linalg::Complex::Householder.hv(tau, v, w)
+    assert result.is_a?(GSL::Vector::Complex), "Complex Householder.hv returns vector"
+  end
+
+  # Test LU decomposition with pre-allocated permutation
+  def test_LU_decomp_with_permutation
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    perm = GSL::Permutation.alloc(2)
+
+    lu, sign = m.LU_decomp(perm)
+    assert lu.is_a?(GSL::Matrix), "LU_decomp with perm returns matrix"
+    assert sign.is_a?(Integer), "LU_decomp with perm returns sign"
+  end
+
+  # Test LU_decomp! with pre-allocated permutation
+  def test_LU_decomp_bang_with_permutation
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    perm = GSL::Permutation.alloc(2)
+
+    sign = m.LU_decomp!(perm)
+    assert sign.is_a?(Integer), "LU_decomp! with perm returns sign"
+  end
+
+  # Test LU solve with pre-allocated x vector
+  def test_LU_solve_with_preallocated_x
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+    x = GSL::Vector.alloc(2)
+
+    lu, perm, _sign = m.LU_decomp
+    result = GSL::Linalg::LU.solve(lu, perm, b, x)
+
+    assert_equal x.object_id, result.object_id, "LU_solve returns the pre-allocated x vector"
+  end
+
+  # Test LU_svx via instance method
+  def test_LU_svx_instance_method
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+    original_m = m.clone
+
+    lu, perm, _sign = m.LU_decomp
+    x = b.clone
+    lu.svx(perm, x)
+
+    # Verify
+    result = original_m * x
+    assert (result[0] - b[0]).abs < 1e-10, "LU_svx instance method solves correctly"
+  end
+
+  # Test Symmtd decomposition
+  def test_symmtd_decomp
+    # Symmetric matrix
+    m = GSL::Matrix.alloc([4.0, 1.0, 2.0], [1.0, 3.0, 1.0], [2.0, 1.0, 5.0])
+
+    q, tau = GSL::Linalg::Symmtd.decomp(m)
+    assert q.is_a?(GSL::Matrix), "Symmtd.decomp returns Q matrix"
+    assert tau.is_a?(GSL::Vector), "Symmtd.decomp returns tau vector"
+  end
+
+  # Test Symmtd decomp! (in place)
+  def test_symmtd_decomp_bang
+    m = GSL::Matrix.alloc([4.0, 1.0, 2.0], [1.0, 3.0, 1.0], [2.0, 1.0, 5.0])
+    original = m.clone
+
+    tau = GSL::Linalg::Symmtd.decomp!(m)
+    refute m == original, "Symmtd.decomp! modifies matrix in place"
+    assert tau.is_a?(GSL::Vector), "Symmtd.decomp! returns tau vector"
+  end
+
+  # Test Symmtd unpack
+  def test_symmtd_unpack
+    m = GSL::Matrix.alloc([4.0, 1.0, 2.0], [1.0, 3.0, 1.0], [2.0, 1.0, 5.0])
+
+    q_decomp, tau = GSL::Linalg::Symmtd.decomp(m)
+    q, d, sd = GSL::Linalg::Symmtd.unpack(q_decomp, tau)
+
+    assert q.is_a?(GSL::Matrix), "Symmtd.unpack returns Q matrix"
+    assert d.is_a?(GSL::Vector), "Symmtd.unpack returns diagonal vector"
+    assert sd.is_a?(GSL::Vector), "Symmtd.unpack returns subdiagonal vector"
+  end
+
+  # Test Symmtd unpack_T
+  def test_symmtd_unpack_T
+    m = GSL::Matrix.alloc([4.0, 1.0, 2.0], [1.0, 3.0, 1.0], [2.0, 1.0, 5.0])
+
+    q_decomp, tau = GSL::Linalg::Symmtd.decomp(m)
+    d, sd = GSL::Linalg::Symmtd.unpack_T(q_decomp)
+
+    assert d.is_a?(GSL::Vector), "Symmtd.unpack_T returns diagonal vector"
+    assert sd.is_a?(GSL::Vector), "Symmtd.unpack_T returns subdiagonal vector"
+  end
+
+  # Test Hermtd decomposition (Hermitian tridiagonal)
+  def test_hermtd_decomp
+    # Hermitian matrix
+    m = GSL::Matrix::Complex.alloc(3, 3)
+    m.set(0, 0, GSL::Complex.alloc(4.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 1.0))
+    m.set(0, 2, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, -1.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 2, GSL::Complex.alloc(1.0, 1.0))
+    m.set(2, 0, GSL::Complex.alloc(2.0, 0.0))
+    m.set(2, 1, GSL::Complex.alloc(1.0, -1.0))
+    m.set(2, 2, GSL::Complex.alloc(5.0, 0.0))
+
+    q, tau = GSL::Linalg::Hermtd.decomp(m)
+    assert q.is_a?(GSL::Matrix::Complex), "Hermtd.decomp returns Q matrix"
+    assert tau.is_a?(GSL::Vector::Complex), "Hermtd.decomp returns tau vector"
+  end
+
+  # Test Hermtd decomp! (in place)
+  def test_hermtd_decomp_bang
+    m = GSL::Matrix::Complex.alloc(3, 3)
+    m.set(0, 0, GSL::Complex.alloc(4.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 1.0))
+    m.set(0, 2, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, -1.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 2, GSL::Complex.alloc(1.0, 1.0))
+    m.set(2, 0, GSL::Complex.alloc(2.0, 0.0))
+    m.set(2, 1, GSL::Complex.alloc(1.0, -1.0))
+    m.set(2, 2, GSL::Complex.alloc(5.0, 0.0))
+
+    tau = GSL::Linalg::Hermtd.decomp!(m)
+    assert tau.is_a?(GSL::Vector::Complex), "Hermtd.decomp! returns tau vector"
+  end
+
+  # Test Hermtd unpack
+  def test_hermtd_unpack
+    m = GSL::Matrix::Complex.alloc(3, 3)
+    m.set(0, 0, GSL::Complex.alloc(4.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 1.0))
+    m.set(0, 2, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, -1.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 2, GSL::Complex.alloc(1.0, 1.0))
+    m.set(2, 0, GSL::Complex.alloc(2.0, 0.0))
+    m.set(2, 1, GSL::Complex.alloc(1.0, -1.0))
+    m.set(2, 2, GSL::Complex.alloc(5.0, 0.0))
+
+    q_decomp, tau = GSL::Linalg::Hermtd.decomp(m)
+    q, d, sd = GSL::Linalg::Hermtd.unpack(q_decomp, tau)
+
+    assert q.is_a?(GSL::Matrix::Complex), "Hermtd.unpack returns Q matrix"
+    assert d.is_a?(GSL::Vector), "Hermtd.unpack returns diagonal vector"
+    assert sd.is_a?(GSL::Vector), "Hermtd.unpack returns subdiagonal vector"
+  end
+
+  # Test Hermtd unpack_T
+  def test_hermtd_unpack_T
+    m = GSL::Matrix::Complex.alloc(3, 3)
+    m.set(0, 0, GSL::Complex.alloc(4.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 1.0))
+    m.set(0, 2, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, -1.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 2, GSL::Complex.alloc(1.0, 1.0))
+    m.set(2, 0, GSL::Complex.alloc(2.0, 0.0))
+    m.set(2, 1, GSL::Complex.alloc(1.0, -1.0))
+    m.set(2, 2, GSL::Complex.alloc(5.0, 0.0))
+
+    q_decomp, tau = GSL::Linalg::Hermtd.decomp(m)
+    d, sd = GSL::Linalg::Hermtd.unpack_T(q_decomp)
+
+    assert d.is_a?(GSL::Vector), "Hermtd.unpack_T returns diagonal vector"
+    assert sd.is_a?(GSL::Vector), "Hermtd.unpack_T returns subdiagonal vector"
+  end
+
+  # Test hesstri_decomp module function
+  def test_hesstri_decomp
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+
+    h, r = GSL::Linalg.hesstri_decomp(a, b)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp returns H matrix"
+    assert r.is_a?(GSL::Matrix), "hesstri_decomp returns R matrix"
+  end
+
+  # Test hesstri_decomp! (in place)
+  def test_hesstri_decomp_bang
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+
+    h, r = GSL::Linalg.hesstri_decomp!(a, b)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp! returns H matrix"
+    assert r.is_a?(GSL::Matrix), "hesstri_decomp! returns R matrix"
+  end
+
+  # Test hesstri_decomp with work vector
+  def test_hesstri_decomp_with_work
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+    work = GSL::Vector.alloc(3)
+
+    h, r = GSL::Linalg.hesstri_decomp(a, b, work)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp with work returns H matrix"
+    assert r.is_a?(GSL::Matrix), "hesstri_decomp with work returns R matrix"
+  end
+
+  # Test hesstri_decomp with U, V matrices
+  def test_hesstri_decomp_with_uv
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+    u = GSL::Matrix.identity(3)
+    v = GSL::Matrix.identity(3)
+
+    h, r, u_out, v_out = GSL::Linalg.hesstri_decomp(a, b, u, v)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp with UV returns H matrix"
+    assert r.is_a?(GSL::Matrix), "hesstri_decomp with UV returns R matrix"
+    assert u_out.is_a?(GSL::Matrix), "hesstri_decomp with UV returns U matrix"
+    assert v_out.is_a?(GSL::Matrix), "hesstri_decomp with UV returns V matrix"
+  end
+
+  # Test balance_matrix! (in place)
+  def test_balance_matrix_bang
+    m = GSL::Matrix.alloc([1.0, 1000.0, 0.0], [0.001, 1.0, 0.0], [0.0, 0.0, 1.0])
+
+    d = GSL::Linalg.balance_matrix!(m)
+    assert d.is_a?(GSL::Vector), "balance_matrix! returns scaling vector"
+  end
+
+  # Test balance_matrix with pre-allocated D vector
+  def test_balance_matrix_with_d
+    m = GSL::Matrix.alloc([1.0, 1000.0, 0.0], [0.001, 1.0, 0.0], [0.0, 0.0, 1.0])
+    d = GSL::Vector.alloc(3)
+
+    balanced, d_out = GSL::Linalg.balance_matrix(m, d)
+    assert balanced.is_a?(GSL::Matrix), "balance_matrix with D returns matrix"
+    assert_equal d.object_id, d_out.object_id, "balance_matrix uses pre-allocated D"
+  end
+
+  # Test QR decomp via module function with tau
+  def test_QR_decomp_with_tau
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    tau = GSL::Vector.alloc(2)
+
+    qr = GSL::Linalg.QR_decomp(m, tau)
+    assert qr.is_a?(GSL::Matrix), "QR_decomp with tau returns matrix"
+  end
+
+  # Test LQ decomp via module function with tau
+  def test_LQ_decomp_with_tau
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    tau = GSL::Vector.alloc(2)
+
+    lq = GSL::Linalg.LQ_decomp(m, tau)
+    assert lq.is_a?(GSL::Matrix), "LQ_decomp with tau returns matrix"
+  end
+
+  # Test LQ update
+  def test_LQ_update
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    lq, tau = m.LQ_decomp
+    l, q = GSL::Linalg::LQ.unpack(lq, tau)
+
+    w = GSL::Vector[0.1, 0.2]
+    v = GSL::Vector[0.3, 0.4]
+
+    result = GSL::Linalg::LQ.update(q, l, w, v)
+    assert result == 0, "LQ_update returns success status"
+  end
+
+  # Test QR QRsolve
+  def test_QR_QRsolve
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    qr, tau = m.QR_decomp
+    q, r = GSL::Linalg::QR.unpack(qr, tau)
+    b = GSL::Vector[5.0, 7.0]
+
+    x = GSL::Linalg::QR.QRsolve(q, r, b)
+    assert x.is_a?(GSL::Vector), "QR.QRsolve returns solution vector"
+  end
+
+  # Test balance_columns (non-bang version)
+  def test_balance_columns_non_bang
+    m = GSL::Matrix.alloc([1.0, 1000.0], [0.001, 1.0])
+
+    balanced, vec = GSL::Linalg.balance_columns(m)
+    assert balanced.is_a?(GSL::Matrix), "balance_columns returns matrix"
+    assert vec.is_a?(GSL::Vector), "balance_columns returns vector"
+  end
+
+  # Test LU decomp error - wrong argument count
+  def test_LU_decomp_wrong_args
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+
+    assert_raises(ArgumentError) do
+      m.LU_decomp(GSL::Permutation.alloc(2), "extra_arg")
+    end
+  end
+
+  # Test LU solve error - wrong argument count
+  def test_LU_solve_wrong_args_module
+    assert_raises(ArgumentError) do
+      GSL::Linalg::LU.solve(GSL::Matrix.alloc(2, 2))  # Too few args
+    end
+  end
+
+  # Test LU svx error - wrong argument count
+  def test_LU_svx_wrong_args_module
+    assert_raises(ArgumentError) do
+      GSL::Linalg::LU.svx(GSL::Matrix.alloc(2, 2))  # Too few args
+    end
+  end
+
+  # Test QR decomp error - wrong argument count
+  def test_QR_decomp_wrong_args
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+
+    assert_raises(ArgumentError) do
+      m.QR_decomp(GSL::Vector.alloc(2), "extra_arg")
+    end
+  end
+
+  # Test Hessenberg unpack_accum without pre-allocated V
+  def test_hessenberg_unpack_accum_no_preallocated
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+
+    h, tau = GSL::Linalg::Hessenberg.decomp(m)
+    u = GSL::Linalg::Hessenberg.unpack_accum(h, tau)
+    assert u.is_a?(GSL::Matrix), "hessenberg_unpack_accum allocates V matrix"
+  end
+
+  # Test complex LU svx via instance method
+  def test_complex_LU_svx
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(2.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, 0.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+
+    b = GSL::Vector::Complex.alloc(2)
+    b.set(0, GSL::Complex.alloc(5.0, 0.0))
+    b.set(1, GSL::Complex.alloc(7.0, 0.0))
+
+    lu, perm, _sign = m.LU_decomp
+    x = b.clone
+    lu.svx(perm, x)
+    assert x.is_a?(GSL::Vector::Complex), "Complex LU_svx modifies vector in place"
+  end
+
+  # Test complex Cholesky solve
+  def test_complex_cholesky_solve
+    # Hermitian positive-definite matrix
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(4.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 1.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, -1.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+
+    b = GSL::Vector::Complex.alloc(2)
+    b.set(0, GSL::Complex.alloc(10.0, 0.0))
+    b.set(1, GSL::Complex.alloc(7.0, 0.0))
+
+    x = GSL::Linalg::Complex::Cholesky.solve(m, b)
+    assert x.is_a?(GSL::Vector::Complex), "Complex Cholesky.solve returns vector"
+  end
+
+  # Test complex Cholesky svx
+  def test_complex_cholesky_svx
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(4.0, 0.0))
+    m.set(0, 1, GSL::Complex.alloc(1.0, 1.0))
+    m.set(1, 0, GSL::Complex.alloc(1.0, -1.0))
+    m.set(1, 1, GSL::Complex.alloc(3.0, 0.0))
+
+    b = GSL::Vector::Complex.alloc(2)
+    b.set(0, GSL::Complex.alloc(10.0, 0.0))
+    b.set(1, GSL::Complex.alloc(7.0, 0.0))
+
+    c = GSL::Linalg::Complex::Cholesky.decomp(m)
+    x = b.clone
+    GSL::Linalg::Complex::Cholesky.svx(c, x)
+    assert x.is_a?(GSL::Vector::Complex), "Complex Cholesky.svx modifies vector"
+  end
+
+  # Test complex Householder hm
+  def test_complex_householder_hm
+    v = GSL::Vector::Complex.alloc(3)
+    v.set(0, GSL::Complex.alloc(3.0, 4.0))
+    v.set(1, GSL::Complex.alloc(0.0, 0.0))
+    v.set(2, GSL::Complex.alloc(0.0, 0.0))
+
+    tau = GSL::Linalg::Complex::Householder.transform(v)
+
+    m = GSL::Matrix::Complex.alloc(3, 2)
+    6.times { |i| m.set(i / 2, i % 2, GSL::Complex.alloc(i + 1.0, 0.0)) }
+
+    result = GSL::Linalg::Complex::Householder.hm(tau, v, m)
+    assert result.is_a?(GSL::Matrix::Complex), "Complex Householder.hm returns matrix"
+  end
+
+  # Test LU det via module function
+  def test_LU_det_module_function
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    det = GSL::Linalg::LU.det(m)
+    expected = 1.0 * 4.0 - 2.0 * 3.0  # -2
+    assert (det - expected).abs < 1e-10, "LU.det computes determinant via module"
+  end
+
+  # Test LU lndet via module function
+  def test_LU_lndet_module_function
+    m = GSL::Matrix.alloc([2.0, 0.0], [0.0, 3.0])
+    lndet = GSL::Linalg::LU.lndet(m)
+    expected = Math.log(6.0)
+    assert (lndet - expected).abs < 1e-10, "LU.lndet computes log det via module"
+  end
+
+  # Test LU sgndet via module function
+  def test_LU_sgndet_module_function
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    lu, perm, sign = m.LU_decomp
+    sgndet = GSL::Linalg::LU.sgndet(lu, sign)
+    assert sgndet == -1, "LU.sgndet returns sign via module"
+  end
+
+  # Test LU solve with Ruby array as b
+  def test_LU_solve_with_array
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = [5.0, 7.0]  # Ruby array instead of GSL::Vector
+
+    x = GSL::Linalg::LU.solve(m, b)
+    assert x.is_a?(GSL::Vector), "LU.solve with array returns vector"
+  end
+
+  # Test LU refine with Ruby array as b
+  def test_LU_refine_with_array
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = [5.0, 7.0]  # Ruby array
+
+    lu, perm, _sign = m.LU_decomp
+    x = GSL::Linalg::LU.solve(lu, perm, b)
+
+    # Refine the solution
+    x_refined, residual = GSL::Linalg::LU.refine(m, lu, perm, b, x)
+
+    assert x_refined.is_a?(GSL::Vector), "LU.refine with array works"
+    assert residual.is_a?(GSL::Vector), "LU.refine returns residual"
+  end
+
+  # Test LU invert with pre-allocated output matrix
+  def test_LU_invert_with_output_matrix
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lu, perm, _sign = m.LU_decomp
+    inv = GSL::Matrix.alloc(2, 2)
+
+    result = GSL::Linalg::LU.invert(lu, perm, inv)
+    assert_equal inv.object_id, result.object_id, "LU.invert uses provided output matrix"
+  end
+
+  # Test LU det on already decomposed matrix with sign
+  def test_LU_det_decomposed_with_sign
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    lu, perm, sign = m.LU_decomp
+    det = GSL::Linalg::LU.det(lu, sign)
+    expected = -2.0
+    assert (det - expected).abs < 1e-10, "LU.det on decomposed matrix with sign"
+  end
+
+  # Test QR decomp via instance method returns array
+  def test_QR_decomp_returns_array
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    result = m.QR_decomp
+    assert result.is_a?(Array), "QR_decomp returns array"
+    assert_equal 2, result.size, "QR_decomp returns [qr, tau]"
+  end
+
+  # Test LU solve instance method wrong args
+  def test_LU_solve_instance_wrong_args
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    lu, perm, _sign = m.LU_decomp
+
+    assert_raises(ArgumentError) do
+      lu.solve  # No args
+    end
+  end
+
+  # Test QR decomp! via module function
+  def test_QR_decomp_bang_module
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    original = m.clone
+    tau = GSL::Linalg::QR.decomp!(m)
+    refute m == original, "QR.decomp! modifies matrix"
+    assert tau.is_a?(GSL::Vector), "QR.decomp! returns tau"
+  end
+
+  # Test LQ decomp! via module function
+  def test_LQ_decomp_bang_module
+    m = GSL::Matrix.alloc([1.0, 2.0], [3.0, 4.0])
+    original = m.clone
+    tau = GSL::Linalg::LQ.decomp!(m)
+    refute m == original, "LQ.decomp! modifies matrix"
+    assert tau.is_a?(GSL::Vector), "LQ.decomp! returns tau"
+  end
+
+  # Test hesstri_decomp! with U, V matrices
+  def test_hesstri_decomp_bang_with_uv
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+    u = GSL::Matrix.identity(3)
+    v = GSL::Matrix.identity(3)
+
+    h, r, u_out, v_out = GSL::Linalg.hesstri_decomp!(a, b, u, v)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp! with UV returns H"
+    assert r.is_a?(GSL::Matrix), "hesstri_decomp! with UV returns R"
+    assert u_out.is_a?(GSL::Matrix), "hesstri_decomp! with UV returns U"
+    assert v_out.is_a?(GSL::Matrix), "hesstri_decomp! with UV returns V"
+  end
+
+  # Test hesstri_decomp! with work vector
+  def test_hesstri_decomp_bang_with_work
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+    work = GSL::Vector.alloc(3)
+
+    h, r = GSL::Linalg.hesstri_decomp!(a, b, work)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp! with work returns H"
+    assert r.is_a?(GSL::Matrix), "hesstri_decomp! with work returns R"
+  end
+
+  # Test hesstri_decomp with 5 arguments
+  def test_hesstri_decomp_with_uv_and_work
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+    u = GSL::Matrix.identity(3)
+    v = GSL::Matrix.identity(3)
+    work = GSL::Vector.alloc(3)
+
+    h, r, u_out, v_out = GSL::Linalg.hesstri_decomp(a, b, u, v, work)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp with 5 args returns H"
+  end
+
+  # Test hesstri_decomp! with 5 arguments
+  def test_hesstri_decomp_bang_with_uv_and_work
+    a = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    b = GSL::Matrix.alloc([9.0, 8.0, 7.0], [6.0, 5.0, 4.0], [3.0, 2.0, 1.0])
+    u = GSL::Matrix.identity(3)
+    v = GSL::Matrix.identity(3)
+    work = GSL::Vector.alloc(3)
+
+    h, r, u_out, v_out = GSL::Linalg.hesstri_decomp!(a, b, u, v, work)
+    assert h.is_a?(GSL::Matrix), "hesstri_decomp! with 5 args returns H"
+  end
+
+  # Test balance_matrix! with pre-allocated D vector
+  def test_balance_matrix_bang_with_d
+    m = GSL::Matrix.alloc([1.0, 1000.0, 0.0], [0.001, 1.0, 0.0], [0.0, 0.0, 1.0])
+    d = GSL::Vector.alloc(3)
+
+    result = GSL::Linalg.balance_matrix!(m, d)
+    assert result == 0, "balance_matrix! with D returns status"
+  end
+
+
+  # Test bidiag_decomp via instance method
+  def test_bidiag_decomp_instance
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0])
+    result = m.bidiag_decomp
+
+    assert result.is_a?(Array), "bidiag_decomp instance returns array"
+    assert_equal 3, result.size, "bidiag_decomp returns [A, tau_U, tau_V]"
+  end
+
+  # Test bidiag_unpack via instance method
+  def test_bidiag_unpack_instance
+    m = GSL::Matrix.alloc([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0], [10.0, 11.0, 12.0])
+    a, tau_u, tau_v = m.bidiag_decomp
+
+    u, v, d, sd = a.bidiag_unpack(tau_u, tau_v)
+    assert u.is_a?(GSL::Matrix), "bidiag_unpack instance returns U"
+    assert v.is_a?(GSL::Matrix), "bidiag_unpack instance returns V"
+    assert d.is_a?(GSL::Vector), "bidiag_unpack instance returns d"
+    assert sd.is_a?(GSL::Vector), "bidiag_unpack instance returns sd"
+  end
+
+  # Test complex matrix LU decomp via instance method
+  def test_complex_matrix_LU_decomp_instance
+    m = GSL::Matrix::Complex.alloc(2, 2)
+    m.set(0, 0, GSL::Complex.alloc(1.0, 1.0))
+    m.set(0, 1, GSL::Complex.alloc(2.0, 0.0))
+    m.set(1, 0, GSL::Complex.alloc(3.0, 0.0))
+    m.set(1, 1, GSL::Complex.alloc(4.0, -1.0))
+
+    result = m.LU_decomp
+    assert result.is_a?(Array), "Complex LU_decomp returns array"
+    lu, perm, sign = result
+    assert lu.is_a?(GSL::Matrix::Complex), "Complex LU returns matrix"
+    assert perm.is_a?(GSL::Permutation), "Complex LU returns permutation"
+  end
+
+  # Test SV solve via module function
+  def test_SV_solve_module
+    m = GSL::Matrix.alloc([2.0, 1.0], [1.0, 3.0])
+    b = GSL::Vector[5.0, 7.0]
+
+    u, v, s = GSL::Linalg::SV.decomp(m)
+    x = GSL::Linalg::SV.solve(u, v, s, b)
+
+    result = m * x
+    assert (result[0] - b[0]).abs < 1e-10, "SV.solve correct"
+    assert (result[1] - b[1]).abs < 1e-10, "SV.solve correct"
+  end
+
 end

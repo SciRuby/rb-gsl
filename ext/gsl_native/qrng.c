@@ -73,13 +73,13 @@ static VALUE rb_gsl_qrng_new(VALUE klass, VALUE t, VALUE dd)
   d = NUM2UINT(dd);
   T = get_gsl_qrng_type(t);
   q = gsl_qrng_alloc(T, d);
-  return Data_Wrap_Struct(klass, 0, gsl_qrng_free, q);
+  return TypedData_Wrap_Struct(klass, &gsl_qrng_data_type, q);
 }
 
 static VALUE rb_gsl_qrng_init(VALUE obj)
 {
   gsl_qrng *q = NULL;
-  Data_Get_Struct(obj, gsl_qrng, q);
+  TypedData_Get_Struct(obj, gsl_qrng, &gsl_qrng_data_type, q);
   gsl_qrng_init(q);
   return obj;
 }
@@ -87,31 +87,31 @@ static VALUE rb_gsl_qrng_init(VALUE obj)
 static VALUE rb_gsl_qrng_name(VALUE obj)
 {
   gsl_qrng *q = NULL;
-  Data_Get_Struct(obj, gsl_qrng, q);
+  TypedData_Get_Struct(obj, gsl_qrng, &gsl_qrng_data_type, q);
   return rb_str_new2(gsl_qrng_name(q));
 }
 
 static VALUE rb_gsl_qrng_size(VALUE obj)
 {
   gsl_qrng *q = NULL;
-  Data_Get_Struct(obj, gsl_qrng, q);
+  TypedData_Get_Struct(obj, gsl_qrng, &gsl_qrng_data_type, q);
   return INT2FIX(gsl_qrng_size(q));
 }
 
 static VALUE rb_gsl_qrng_clone(VALUE obj)
 {
   gsl_qrng *q = NULL, *q2 = NULL;
-  Data_Get_Struct(obj, gsl_qrng, q);
+  TypedData_Get_Struct(obj, gsl_qrng, &gsl_qrng_data_type, q);
   q2 = gsl_qrng_clone(q);
-  return Data_Wrap_Struct(CLASS_OF(obj), 0, gsl_qrng_free, q2);
+  return TypedData_Wrap_Struct(CLASS_OF(obj), &gsl_qrng_data_type, q2);
 }
 
 /* singleton */
 static VALUE rb_gsl_qrng_memcpy(VALUE obj, VALUE dest, VALUE src)
 {
   gsl_qrng *q = NULL, *q2 = NULL;
-  Data_Get_Struct(dest, gsl_qrng, q);
-  Data_Get_Struct(src, gsl_qrng, q2);
+  TypedData_Get_Struct(dest, gsl_qrng, &gsl_qrng_data_type, q);
+  TypedData_Get_Struct(src, gsl_qrng, &gsl_qrng_data_type, q2);
   gsl_qrng_memcpy(q, q2);
   return dest;
 }
@@ -120,16 +120,16 @@ static VALUE rb_gsl_qrng_get(int argc, VALUE *argv, VALUE obj)
 {
   gsl_qrng *q = NULL;
   gsl_vector *v;
-  Data_Get_Struct(obj, gsl_qrng, q);
+  TypedData_Get_Struct(obj, gsl_qrng, &gsl_qrng_data_type, q);
   if (argc == 0) {
     v = gsl_vector_alloc(q->dimension);
     gsl_qrng_get(q, v->data);
-    return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v);
+    return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
   } else {
     if (!rb_obj_is_kind_of(argv[0], cgsl_vector)) {
       rb_raise(rb_eArgError, "wrong type argument (GSL_Vector required)");
     }
-    Data_Get_Struct(argv[0], gsl_vector, v);
+    TypedData_Get_Struct(argv[0], gsl_vector, &gsl_vector_data_type, v);
     return INT2FIX(gsl_qrng_get(q, v->data));
   }
 }

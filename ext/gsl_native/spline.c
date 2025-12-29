@@ -13,7 +13,7 @@
 
 extern VALUE cgsl_interp_accel;  /* defined in interp.c */
 
-static void rb_gsl_spline_free(rb_gsl_spline *sp);
+void rb_gsl_spline_free(rb_gsl_spline *sp);
 
 static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
 {
@@ -47,10 +47,10 @@ static VALUE rb_gsl_spline_new(int argc, VALUE *argv, VALUE klass)
   sp->s = gsl_spline_alloc(T, size);
   sp->a = gsl_interp_accel_alloc();
   if (ptrx && ptry) gsl_spline_init(sp->s, ptrx, ptry, size);
-  return Data_Wrap_Struct(klass, 0, rb_gsl_spline_free, sp);
+  return TypedData_Wrap_Struct(klass, &rb_gsl_spline_data_type, sp);
 }
 
-static void rb_gsl_spline_free(rb_gsl_spline *sp)
+void rb_gsl_spline_free(rb_gsl_spline *sp)
 {
   gsl_spline_free(sp->s);
   gsl_interp_accel_free(sp->a);
@@ -65,7 +65,7 @@ static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
   size_t i, size;
   int flagx = 0, flagy = 0;
   double *ptr1 = NULL, *ptr2 = NULL;
-  Data_Get_Struct(obj, rb_gsl_spline, sp);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, sp);
   p = sp->s;
   if (TYPE(xxa) == T_ARRAY) {
     //    size = RARRAY(xxa)->len;
@@ -75,7 +75,7 @@ static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
     ptr1 = xa->data;
     flagx = 1;
   } else if (VECTOR_P(xxa)) {
-    Data_Get_Struct(xxa, gsl_vector, xa);
+    TypedData_Get_Struct(xxa, gsl_vector, &gsl_vector_data_type, xa);
     size = xa->size;
     ptr1 = xa->data;
 #ifdef HAVE_NARRAY_H
@@ -115,7 +115,7 @@ static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
     ptr2 = (double *) nmy->elements;
 #endif
   } else if (VECTOR_P(yya)) {
-    Data_Get_Struct(yya, gsl_vector, ya);
+    TypedData_Get_Struct(yya, gsl_vector, &gsl_vector_data_type, ya);
     ptr2 = ya->data;
   } else {
     rb_raise(rb_eTypeError, "not a vector");
@@ -129,8 +129,8 @@ static VALUE rb_gsl_spline_init(VALUE obj, VALUE xxa, VALUE yya)
 static VALUE rb_gsl_spline_accel(VALUE obj)
 {
   rb_gsl_spline *rgi = NULL;
-  Data_Get_Struct(obj, rb_gsl_spline, rgi);
-  return Data_Wrap_Struct(cgsl_interp_accel, 0, NULL, rgi->a);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, rgi);
+  return TypedData_Wrap_Struct(cgsl_interp_accel, &gsl_interp_accel_data_type, rgi->a);
 }
 
 static VALUE rb_gsl_spline_evaluate(VALUE obj, VALUE xx,
@@ -143,7 +143,7 @@ static VALUE rb_gsl_spline_evaluate(VALUE obj, VALUE xx,
   VALUE ary, x;
   double val;
   size_t n, i, j;
-  Data_Get_Struct(obj, rb_gsl_spline, rgs);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, rgs);
   if (CLASS_OF(xx) == rb_cRange) xx = rb_gsl_range2ary(xx);
   switch (TYPE(xx)) {
   case T_FIXNUM:  case T_BIGNUM:  case T_FLOAT:
@@ -193,15 +193,15 @@ static VALUE rb_gsl_spline_evaluate(VALUE obj, VALUE xx,
     }
 #endif
     if (VECTOR_P(xx)) {
-      Data_Get_Struct(xx, gsl_vector, v);
+      TypedData_Get_Struct(xx, gsl_vector, &gsl_vector_data_type, v);
       vnew = gsl_vector_alloc(v->size);
       for (i = 0; i < v->size; i++) {
         val = (*eval)(rgs->s, gsl_vector_get(v, i), rgs->a);
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     } else if (MATRIX_P(xx)) {
-      Data_Get_Struct(xx, gsl_matrix, m);
+      TypedData_Get_Struct(xx, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (j = 0; j < m->size2; j++) {
@@ -209,7 +209,7 @@ static VALUE rb_gsl_spline_evaluate(VALUE obj, VALUE xx,
           gsl_matrix_set(mnew, i, j, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       rb_raise(rb_eTypeError, "wrong argument type %s", rb_class2name(CLASS_OF(xx)));
     }
@@ -243,7 +243,7 @@ static VALUE rb_gsl_spline_eval_integ(VALUE obj, VALUE aa, VALUE bb)
   double a, b;
   Need_Float(aa);
   Need_Float(bb);
-  Data_Get_Struct(obj, rb_gsl_spline, sp);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, sp);
   s = sp->s;
   acc = sp->a;
   a = NUM2DBL(aa);
@@ -256,7 +256,7 @@ static VALUE rb_gsl_spline_find(VALUE obj, VALUE vv, VALUE xx)
   rb_gsl_spline *sp = NULL;
   double *ptr = NULL, x;
   size_t size, stride;
-  Data_Get_Struct(obj, rb_gsl_spline, sp);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, sp);
   ptr = get_vector_ptr(vv, &stride, &size);
   //  x = RFLOAT(xx)->value;
   x = NUM2DBL(xx);
@@ -268,7 +268,7 @@ static VALUE rb_gsl_spline_eval_e(VALUE obj, VALUE xx)
   rb_gsl_spline *rgs = NULL;
   double val;
   int status;
-  Data_Get_Struct(obj, rb_gsl_spline, rgs);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, rgs);
   Need_Float(xx);
   status = gsl_spline_eval_e(rgs->s, NUM2DBL(xx), rgs->a, &val);
   switch (status) {
@@ -287,7 +287,7 @@ static VALUE rb_gsl_spline_eval_deriv_e(VALUE obj, VALUE xx)
   rb_gsl_spline *rgs = NULL;
   double val;
   int status;
-  Data_Get_Struct(obj, rb_gsl_spline, rgs);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, rgs);
   Need_Float(xx);
   status = gsl_spline_eval_deriv_e(rgs->s, NUM2DBL(xx), rgs->a, &val);
   switch (status) {
@@ -306,7 +306,7 @@ static VALUE rb_gsl_spline_eval_deriv2_e(VALUE obj, VALUE xx)
   rb_gsl_spline *rgs = NULL;
   double val;
   int status;
-  Data_Get_Struct(obj, rb_gsl_spline, rgs);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, rgs);
   Need_Float(xx);
   status = gsl_spline_eval_deriv2_e(rgs->s, NUM2DBL(xx), rgs->a, &val);
   switch (status) {
@@ -325,7 +325,7 @@ static VALUE rb_gsl_spline_eval_integ_e(VALUE obj, VALUE a, VALUE b)
   rb_gsl_spline *rgs = NULL;
   double val;
   int status;
-  Data_Get_Struct(obj, rb_gsl_spline, rgs);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, rgs);
   Need_Float(a); Need_Float(b);
   status = gsl_spline_eval_integ_e(rgs->s, NUM2DBL(a), NUM2DBL(b), rgs->a, &val);
   switch (status) {
@@ -343,7 +343,7 @@ static VALUE rb_gsl_spline_info(VALUE obj)
 {
   rb_gsl_spline *p = NULL;
   char buf[256];
-  Data_Get_Struct(obj, rb_gsl_spline, p);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, p);
   sprintf(buf, "Class:      %s\n", rb_class2name(CLASS_OF(obj)));
   sprintf(buf, "%sSuperClass: %s\n", buf, rb_class2name(RCLASS_SUPER(CLASS_OF(obj))));
   sprintf(buf, "%sType:       %s\n", buf, gsl_interp_name(p->s->interp));
@@ -356,13 +356,13 @@ static VALUE rb_gsl_spline_info(VALUE obj)
 static VALUE rb_gsl_spline_name(VALUE obj)
 {
   rb_gsl_spline *p = NULL;
-  Data_Get_Struct(obj, rb_gsl_spline, p);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, p);
   return rb_str_new2(gsl_spline_name(p->s));
 }
 static VALUE rb_gsl_spline_min_size(VALUE obj)
 {
   rb_gsl_spline *sp = NULL;
-  Data_Get_Struct(obj, rb_gsl_spline, sp);
+  TypedData_Get_Struct(obj, rb_gsl_spline, &rb_gsl_spline_data_type, sp);
   return UINT2NUM(gsl_spline_min_size(sp->s));
 }
 
@@ -398,7 +398,7 @@ void Init_gsl_spline(VALUE module)
   rb_define_alias(cgsl_spline, "deriv_e", "eval_deriv_e");
   rb_define_method(cgsl_spline, "eval_deriv2_e", rb_gsl_spline_eval_deriv2_e, 1);
   rb_define_alias(cgsl_spline, "deri2v_e", "eval_deriv2_e");
-  rb_define_method(cgsl_spline, "eval_integ_e", rb_gsl_spline_eval_integ_e, 1);
+  rb_define_method(cgsl_spline, "eval_integ_e", rb_gsl_spline_eval_integ_e, 2);
   rb_define_alias(cgsl_spline, "integ_e", "eval_integ_e");
 
   rb_define_method(cgsl_spline, "info", rb_gsl_spline_info, 0);

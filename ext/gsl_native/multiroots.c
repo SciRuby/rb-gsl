@@ -42,13 +42,13 @@ enum {
   GSL_MULTIROOT_FSOLVER_BROYDEN,
 };
 
-static void gsl_multiroot_function_fdf_mark(gsl_multiroot_function_fdf *f);
-static void gsl_multiroot_function_mark(gsl_multiroot_function *f);
-static void gsl_multiroot_function_free(gsl_multiroot_function *f);
+void gsl_multiroot_function_fdf_mark(gsl_multiroot_function_fdf *f);
+void gsl_multiroot_function_mark(gsl_multiroot_function *f);
+void gsl_multiroot_function_free(gsl_multiroot_function *f);
 static int rb_gsl_multiroot_function_f(const gsl_vector *x, void *p, gsl_vector *f);
 static void set_function(int i, VALUE *argv, gsl_multiroot_function *F);
 
-static void gsl_multiroot_function_fdf_free(gsl_multiroot_function_fdf *f);
+void gsl_multiroot_function_fdf_free(gsl_multiroot_function_fdf *f);
 static int rb_gsl_multiroot_function_fdf_f(const gsl_vector *x, void *p,
                                            gsl_vector *f);
 static int rb_gsl_multiroot_function_fdf_df(const gsl_vector *x, void *p,
@@ -86,20 +86,20 @@ static VALUE rb_gsl_multiroot_function_new(int argc, VALUE *argv, VALUE klass)
     rb_raise(rb_eArgError, "wrong number of arguments");
     break;
   }
-  return Data_Wrap_Struct(klass, gsl_multiroot_function_mark, gsl_multiroot_function_free, F);
+  return TypedData_Wrap_Struct(klass, &gsl_multiroot_function_data_type, F);
 }
 
-static void gsl_multiroot_function_free(gsl_multiroot_function *f)
+void gsl_multiroot_function_free(gsl_multiroot_function *f)
 {
   free((gsl_multiroot_function *) f);
 }
 
-static void gsl_multiroot_function_mark(gsl_multiroot_function *f)
+void gsl_multiroot_function_mark(gsl_multiroot_function *f)
 {
   size_t i;
   rb_gc_mark((VALUE) f->params);
   //  for (i = 0; i < RARRAY(f->params)->len; i++)
-  for (i = 0; (int) i < RARRAY_LEN(f->params); i++)
+  for (i = 0; (int) i < RARRAY_LEN((VALUE) f->params); i++)
     rb_gc_mark(rb_ary_entry((VALUE) f->params, i));
 }
 
@@ -107,8 +107,9 @@ static int rb_gsl_multiroot_function_f(const gsl_vector *x, void *p, gsl_vector 
 {
   VALUE vx, vf;
   VALUE vp, proc;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
-  vf = Data_Wrap_Struct(cgsl_vector, 0, NULL, f);
+  /* Use tmp type: x and f are owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, f);
   proc = rb_ary_entry((VALUE) p, 0);
   vp = rb_ary_entry((VALUE) p, 1);
   if (NIL_P(vp)) rb_funcall(proc, RBGSL_ID_call, 2, vx, vf);
@@ -121,10 +122,10 @@ static VALUE rb_gsl_multiroot_function_eval(VALUE obj, VALUE vx)
   gsl_multiroot_function *F = NULL;
   gsl_vector *f = NULL;
   VALUE vp, proc, vf, ary;
-  Data_Get_Struct(obj, gsl_multiroot_function, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function, &gsl_multiroot_function_data_type, F);
   ary = (VALUE) F->params;
   f = gsl_vector_alloc(F->n);
-  vf = Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, f);
+  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, f);
   proc = rb_ary_entry(ary, 0);
   vp = rb_ary_entry(ary, 1);
   if (NIL_P(vp)) rb_funcall(proc, RBGSL_ID_call, 2, vx, vf);
@@ -152,7 +153,7 @@ static VALUE rb_gsl_multiroot_function_set_f(int argc, VALUE *argv, VALUE obj)
   gsl_multiroot_function *F = NULL;
   VALUE ary;
   size_t i;
-  Data_Get_Struct(obj, gsl_multiroot_function, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function, &gsl_multiroot_function_data_type, F);
   ary = (VALUE) F->params;
   if (rb_block_given_p()) rb_ary_store(ary, 0, rb_block_proc());
   switch (argc) {
@@ -176,7 +177,7 @@ static VALUE rb_gsl_multiroot_function_set_params(int argc, VALUE *argv, VALUE o
   VALUE ary, ary2;
   size_t i;
   if (argc == 0) return obj;
-  Data_Get_Struct(obj, gsl_multiroot_function, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function, &gsl_multiroot_function_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -196,14 +197,14 @@ static VALUE rb_gsl_multiroot_function_set_params(int argc, VALUE *argv, VALUE o
 static VALUE rb_gsl_multiroot_function_params(VALUE obj)
 {
   gsl_multiroot_function *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function, &gsl_multiroot_function_data_type, F);
   return rb_ary_entry((VALUE) F->params, 1);
 }
 
 static VALUE rb_gsl_multiroot_function_n(VALUE obj)
 {
   gsl_multiroot_function *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function, &gsl_multiroot_function_data_type, F);
   return INT2FIX(F->n);
 }
 
@@ -223,20 +224,20 @@ static VALUE rb_gsl_multiroot_function_fdf_new(int argc, VALUE *argv, VALUE klas
   rb_ary_store(ary, 2, Qnil);
   rb_ary_store(ary, 3, Qnil);
   set_function_fdf(argc, argv, F);
-  return Data_Wrap_Struct(klass, gsl_multiroot_function_fdf_mark, gsl_multiroot_function_fdf_free, F);
+  return TypedData_Wrap_Struct(klass, &gsl_multiroot_function_fdf_data_type, F);
 }
 
-static void gsl_multiroot_function_fdf_free(gsl_multiroot_function_fdf *f)
+void gsl_multiroot_function_fdf_free(gsl_multiroot_function_fdf *f)
 {
   free((gsl_multiroot_function_fdf *) f);
 }
 
-static void gsl_multiroot_function_fdf_mark(gsl_multiroot_function_fdf *f)
+void gsl_multiroot_function_fdf_mark(gsl_multiroot_function_fdf *f)
 {
   size_t i;
   rb_gc_mark((VALUE) f->params);
   //  for (i = 0; i < RARRAY(f->params)->len; i++)
-  for (i = 0; (int) i < RARRAY_LEN(f->params); i++)
+  for (i = 0; (int) i < RARRAY_LEN((VALUE) f->params); i++)
     rb_gc_mark(rb_ary_entry((VALUE) f->params, i));
 }
 
@@ -311,7 +312,7 @@ static VALUE rb_gsl_multiroot_function_fdf_set_params(int argc, VALUE *argv, VAL
   VALUE ary, ary2;
   size_t i;
   if (argc == 0) return obj;
-  Data_Get_Struct(obj, gsl_multiroot_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -331,7 +332,7 @@ static VALUE rb_gsl_multiroot_function_fdf_set_params(int argc, VALUE *argv, VAL
 static VALUE rb_gsl_multiroot_function_fdf_set(int argc, VALUE *argv, VALUE obj)
 {
   gsl_multiroot_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, F);
   set_function_fdf(argc, argv, F);
   return obj;
 }
@@ -341,8 +342,9 @@ static int rb_gsl_multiroot_function_fdf_f(const gsl_vector *x, void *p,
 {
   VALUE vx, vf, ary;
   VALUE proc, vp;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
-  vf = Data_Wrap_Struct(cgsl_vector, 0, NULL, f);
+  /* Use tmp type: x and f are owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, f);
   ary = (VALUE) p;
   proc = rb_ary_entry(ary, 0);
   vp = rb_ary_entry(ary, 3);
@@ -356,8 +358,9 @@ static int rb_gsl_multiroot_function_fdf_df(const gsl_vector *x, void *p,
 {
   VALUE vx, vJ, ary;
   VALUE proc, vp;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
-  vJ = Data_Wrap_Struct(cgsl_matrix, 0, NULL, J);
+  /* Use tmp type: x and J are owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vJ = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_tmp_data_type, J);
   ary = (VALUE) p;
   proc = rb_ary_entry(ary, 1);
   vp = rb_ary_entry(ary, 3);
@@ -371,9 +374,10 @@ static int rb_gsl_multiroot_function_fdf_fdf(const gsl_vector *x, void *p,
 {
   VALUE vx, vf, vJ, ary;
   VALUE proc_f, proc_df, proc_fdf, vp;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
-  vf = Data_Wrap_Struct(cgsl_vector, 0, NULL, f);
-  vJ = Data_Wrap_Struct(cgsl_matrix, 0, NULL, J);
+  /* Use tmp type: x, f, and J are owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vf = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, f);
+  vJ = TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_tmp_data_type, J);
   ary = (VALUE) p;
   proc_f = rb_ary_entry(ary, 0);
   proc_df = rb_ary_entry(ary, 1);
@@ -397,14 +401,14 @@ static int rb_gsl_multiroot_function_fdf_fdf(const gsl_vector *x, void *p,
 static VALUE rb_gsl_multiroot_function_fdf_params(VALUE obj)
 {
   gsl_multiroot_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, F);
   return rb_ary_entry((VALUE) F->params, 3);
 }
 
 static VALUE rb_gsl_multiroot_function_fdf_n(VALUE obj)
 {
   gsl_multiroot_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, F);
   return INT2FIX(F->n);
 }
 
@@ -490,7 +494,7 @@ static VALUE rb_gsl_multiroot_fsolver_new(VALUE klass, VALUE t, VALUE n)
   CHECK_FIXNUM(n);
   T = get_fsolver_type(t);
   s = gsl_multiroot_fsolver_alloc(T, FIX2INT(n));
-  return Data_Wrap_Struct(klass, 0, gsl_multiroot_fsolver_free, s);
+  return TypedData_Wrap_Struct(klass, &gsl_multiroot_fsolver_data_type, s);
 }
 
 static VALUE rb_gsl_multiroot_fsolver_set(VALUE obj, VALUE vf, VALUE vx)
@@ -500,8 +504,8 @@ static VALUE rb_gsl_multiroot_fsolver_set(VALUE obj, VALUE vf, VALUE vx)
   gsl_vector *x = NULL;
   int flag = 0, status;
   CHECK_MULTIROOT_FUNCTION(vf);
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
-  Data_Get_Struct(vf, gsl_multiroot_function, f);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
+  TypedData_Get_Struct(vf, gsl_multiroot_function, &gsl_multiroot_function_data_type, f);
   if (TYPE(vx) == T_ARRAY) {
     x = gsl_vector_alloc(s->f->size);
     cvector_set_from_rarray(x, vx);
@@ -517,50 +521,54 @@ static VALUE rb_gsl_multiroot_fsolver_set(VALUE obj, VALUE vf, VALUE vx)
 static VALUE rb_gsl_multiroot_fsolver_name(VALUE obj)
 {
   gsl_multiroot_fsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
   return rb_str_new2(gsl_multiroot_fsolver_name(s));
 }
 
 static VALUE rb_gsl_multiroot_fsolver_iterate(VALUE obj)
 {
   gsl_multiroot_fsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
   return INT2FIX(gsl_multiroot_fsolver_iterate(s));
 }
 
 static VALUE rb_gsl_multiroot_fsolver_root(VALUE obj)
 {
   gsl_multiroot_fsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, gsl_multiroot_fsolver_root(s));
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, gsl_multiroot_fsolver_root(s));
 }
 
 static VALUE rb_gsl_multiroot_fsolver_x(VALUE obj)
 {
   gsl_multiroot_fsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, s->x);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, s->x);
 }
 
 static VALUE rb_gsl_multiroot_fsolver_dx(VALUE obj)
 {
   gsl_multiroot_fsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, s->dx);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, s->dx);
 }
 
 static VALUE rb_gsl_multiroot_fsolver_f(VALUE obj)
 {
   gsl_multiroot_fsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, s->f);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, s->f);
 }
 
 static VALUE rb_gsl_multiroot_fsolver_test_delta(VALUE obj, VALUE ea, VALUE er)
 {
   gsl_multiroot_fsolver *s = NULL;
   Need_Float(ea); Need_Float(er);
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
   return INT2FIX(gsl_multiroot_test_delta(s->dx, s->x, NUM2DBL(ea), NUM2DBL(er)));
 }
 
@@ -568,7 +576,7 @@ static VALUE rb_gsl_multiroot_fsolver_test_residual(VALUE obj, VALUE ea)
 {
   gsl_multiroot_fsolver *s = NULL;
   Need_Float(ea);
-  Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
   return INT2FIX(gsl_multiroot_test_residual(s->f, NUM2DBL(ea)));
 }
 
@@ -581,7 +589,7 @@ static VALUE rb_gsl_multiroot_fdfsolver_new(VALUE klass, VALUE t, VALUE n)
   CHECK_FIXNUM(n);
   T = get_fdfsolver_type(t);
   s = gsl_multiroot_fdfsolver_alloc(T, FIX2INT(n));
-  return Data_Wrap_Struct(klass, 0, gsl_multiroot_fdfsolver_free, s);
+  return TypedData_Wrap_Struct(klass, &gsl_multiroot_fdfsolver_data_type, s);
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_set(VALUE obj, VALUE vf, VALUE vx)
@@ -591,8 +599,8 @@ static VALUE rb_gsl_multiroot_fdfsolver_set(VALUE obj, VALUE vf, VALUE vx)
   gsl_vector *x = NULL;
   int flag = 0, status;
   CHECK_MULTIROOT_FUNCTION_FDF(vf);
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
-  Data_Get_Struct(vf, gsl_multiroot_function_fdf, f);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
+  TypedData_Get_Struct(vf, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, f);
   if (TYPE(vx) == T_ARRAY) {
     x = gsl_vector_alloc(s->f->size);
     cvector_set_from_rarray(x, vx);
@@ -601,14 +609,14 @@ static VALUE rb_gsl_multiroot_fdfsolver_set(VALUE obj, VALUE vf, VALUE vx)
     Data_Get_Vector(vx, x);
   }
   status = gsl_multiroot_fdfsolver_set(s, f, x);
-  if (flag == 0) gsl_vector_free(x);
+  if (flag == 1) gsl_vector_free(x);
   return INT2FIX(status);
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_name(VALUE obj)
 {
   gsl_multiroot_fdfsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
   return rb_str_new2(gsl_multiroot_fdfsolver_name(s));
 }
 
@@ -616,50 +624,55 @@ static VALUE rb_gsl_multiroot_fdfsolver_name(VALUE obj)
 static VALUE rb_gsl_multiroot_fdfsolver_iterate(VALUE obj)
 {
   gsl_multiroot_fdfsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
   return INT2FIX(gsl_multiroot_fdfsolver_iterate(s));
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_root(VALUE obj)
 {
   gsl_multiroot_fdfsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, gsl_multiroot_fdfsolver_root(s));
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, gsl_multiroot_fdfsolver_root(s));
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_x(VALUE obj)
 {
   gsl_multiroot_fdfsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, s->x);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, s->x);
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_dx(VALUE obj)
 {
   gsl_multiroot_fdfsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, s->dx);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, s->dx);
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_f(VALUE obj)
 {
   gsl_multiroot_fdfsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, s->f);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
+  /* Use tmp type: vector is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, s->f);
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_J(VALUE obj)
 {
   gsl_multiroot_fdfsolver *s = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
-  return Data_Wrap_Struct(cgsl_matrix_view_ro, 0, NULL, s->J);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
+  /* Use tmp type: matrix is owned by solver and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_matrix_view_ro, &gsl_matrix_tmp_data_type, s->J);
 }
 
 static VALUE rb_gsl_multiroot_fdfsolver_test_delta(VALUE obj, VALUE ea, VALUE er)
 {
   gsl_multiroot_fdfsolver *s = NULL;
   Need_Float(ea); Need_Float(er);
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
   return INT2FIX(gsl_multiroot_test_delta(s->dx, s->x, NUM2DBL(ea), NUM2DBL(er)));
 }
 
@@ -667,7 +680,7 @@ static VALUE rb_gsl_multiroot_fdfsolver_test_residual(VALUE obj, VALUE ea)
 {
   gsl_multiroot_fdfsolver *s = NULL;
   Need_Float(ea);
-  Data_Get_Struct(obj, gsl_multiroot_fdfsolver, s);
+  TypedData_Get_Struct(obj, gsl_multiroot_fdfsolver, &gsl_multiroot_fdfsolver_data_type, s);
   return INT2FIX(gsl_multiroot_test_residual(s->f, NUM2DBL(ea)));
 }
 
@@ -676,8 +689,8 @@ static VALUE rb_gsl_multiroot_test_delta(VALUE obj, VALUE vdx, VALUE vx,
 {
   gsl_vector *dx = NULL, *x = NULL;
   Need_Float(ea); Need_Float(er);
-  Data_Get_Struct(vdx, gsl_vector, dx);
-  Data_Get_Struct(vx, gsl_vector, x);
+  Data_Get_Vector(vdx, dx);
+  Data_Get_Vector(vx, x);
   return INT2FIX(gsl_multiroot_test_delta(dx, x, NUM2DBL(ea), NUM2DBL(er)));
 }
 
@@ -685,7 +698,7 @@ static VALUE rb_gsl_multiroot_test_residual(VALUE obj, VALUE vf, VALUE ea)
 {
   gsl_vector *f = NULL;
   Need_Float(ea);
-  Data_Get_Struct(vf, gsl_vector, f);
+  Data_Get_Vector(vf, f);
   return INT2FIX(gsl_multiroot_test_residual(f, NUM2DBL(ea)));
 }
 
@@ -699,11 +712,11 @@ static VALUE rb_gsl_multiroot_fsolver_fsolve(int argc, VALUE *argv, VALUE obj)
   case T_MODULE:
   case T_CLASS:
   case T_OBJECT:
-    Data_Get_Struct(argv[0], gsl_multiroot_fsolver, s);
+    TypedData_Get_Struct(argv[0], gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
     itmp = 1;
     break;
   default:
-    Data_Get_Struct(obj, gsl_multiroot_fsolver, s);
+    TypedData_Get_Struct(obj, gsl_multiroot_fsolver, &gsl_multiroot_fsolver_data_type, s);
     itmp = 0;
     break;
   }
@@ -730,7 +743,7 @@ static VALUE rb_gsl_multiroot_fsolver_fsolve(int argc, VALUE *argv, VALUE obj)
   xnew = gsl_vector_alloc(s->x->size);
   gsl_vector_memcpy(xnew, gsl_multiroot_fsolver_root(s));
   return rb_ary_new3(3,
-                     Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, xnew),
+                     TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, xnew),
                      INT2FIX(iter), INT2FIX(status));
 }
 
@@ -746,13 +759,13 @@ static VALUE rb_gsl_multiroot_fdjacobian(int argc, VALUE *argv, VALUE obj)
   if (argc != 4 && argc != 5)
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 4 or 5)", argc);
   if (rb_obj_is_kind_of(argv[0], cgsl_multiroot_function_fdf)) {
-    Data_Get_Struct(argv[0], gsl_multiroot_function_fdf, fdf);
+    TypedData_Get_Struct(argv[0], gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, fdf);
     func.f = fdf->f;
     func.n = fdf->n;
     func.params = fdf->params;
     F = &func;
   } else if (rb_obj_is_kind_of(argv[0], cgsl_multiroot_function)) {
-    Data_Get_Struct(argv[0], gsl_multiroot_function, F);
+    TypedData_Get_Struct(argv[0], gsl_multiroot_function, &gsl_multiroot_function_data_type, F);
   } else {
     rb_raise(rb_eArgError, "wrong argument type %s (MultiRoot::Function or MultiRoot::Function_fdf expected)", rb_class2name(CLASS_OF(argv[0])));
   }
@@ -763,10 +776,10 @@ static VALUE rb_gsl_multiroot_fdjacobian(int argc, VALUE *argv, VALUE obj)
   if (argc == 4) {
     J = gsl_matrix_alloc(F->n, F->n);
     status = gsl_multiroot_fdjacobian(F, x, f, eps, J);
-    return rb_ary_new3(2, Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, J),
+    return rb_ary_new3(2, TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, J),
                        INT2FIX(status));
   } else {
-    Data_Get_Struct(argv[4], gsl_matrix, J);
+    TypedData_Get_Struct(argv[4], gsl_matrix, &gsl_matrix_data_type, J);
     status = gsl_multiroot_fdjacobian(F, x, f, eps, J);
     return rb_ary_new3(2, argv[4], INT2FIX(status));
   }
@@ -775,21 +788,21 @@ static VALUE rb_gsl_multiroot_fdjacobian(int argc, VALUE *argv, VALUE obj)
 static VALUE rb_gsl_multiroot_function_get_f(VALUE obj)
 {
   gsl_multiroot_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, F);
   return rb_ary_entry(((VALUE) F->params), 0);
 }
 
 static VALUE rb_gsl_multiroot_function_fdf_get_f(VALUE obj)
 {
   gsl_multiroot_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, F);
   return rb_ary_entry(((VALUE) F->params), 0);
 }
 
 static VALUE rb_gsl_multiroot_function_fdf_get_df(VALUE obj)
 {
   gsl_multiroot_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multiroot_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function_fdf, &gsl_multiroot_function_fdf_data_type, F);
   return rb_ary_entry(((VALUE) F->params), 1);
 }
 
@@ -805,7 +818,7 @@ static VALUE rb_gsl_multiroot_function_solve(int argc, VALUE *argv, VALUE obj)
   gsl_multiroot_fsolver *s = NULL;
   int status;
   if (argc < 1) rb_raise(rb_eArgError, "too few arguments (%d for >= 1)", argc);
-  Data_Get_Struct(obj, gsl_multiroot_function, F);
+  TypedData_Get_Struct(obj, gsl_multiroot_function, &gsl_multiroot_function_data_type, F);
   switch (argc) {
   case 4:
   case 3:
@@ -854,7 +867,7 @@ static VALUE rb_gsl_multiroot_function_solve(int argc, VALUE *argv, VALUE obj)
   gsl_vector_memcpy(xnew, s->x);
   gsl_multiroot_fsolver_free (s);
   if (flag == 1) gsl_vector_free(x0);
-  return rb_ary_new3(3, Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, xnew),
+  return rb_ary_new3(3, TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, xnew),
                      INT2FIX(iter), INT2FIX(status));
 }
 

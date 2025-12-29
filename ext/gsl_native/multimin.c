@@ -45,11 +45,11 @@ static const gsl_multimin_fdfminimizer_type* get_fdfminimizer_type(VALUE t);
 static const gsl_multimin_fminimizer_type* get_fminimizer_type(VALUE t);
 static void define_const();
 
-static void gsl_multimin_function_free(gsl_multimin_function *f);
+void gsl_multimin_function_free(gsl_multimin_function *f);
 static double rb_gsl_multimin_function_f(const gsl_vector *x, void *p);
 static void set_function(int i, VALUE *argv, gsl_multimin_function *F);
 
-static void gsl_multimin_function_fdf_free(gsl_multimin_function_fdf *f);
+void gsl_multimin_function_fdf_free(gsl_multimin_function_fdf *f);
 
 double rb_gsl_multimin_function_fdf_f(const gsl_vector *x, void *p);
 void rb_gsl_multimin_function_fdf_df(const gsl_vector *x, void *p,
@@ -59,15 +59,15 @@ void rb_gsl_multimin_function_fdf_fdf(const gsl_vector *x, void *p,
 static void set_function_fdf(int i, VALUE *argv, gsl_multimin_function_fdf *F);
 
 /*** multimin_funcion ***/
-static void gsl_multimin_function_mark(gsl_multimin_function *F);
-static void gsl_multimin_function_fdf_mark(gsl_multimin_function_fdf *F);
+void gsl_multimin_function_mark(gsl_multimin_function *F);
+void gsl_multimin_function_fdf_mark(gsl_multimin_function_fdf *F);
 
-static void gsl_multimin_function_mark(gsl_multimin_function *F)
+void gsl_multimin_function_mark(gsl_multimin_function *F)
 {
   rb_gc_mark((VALUE) F->params);
 }
 
-static void gsl_multimin_function_fdf_mark(gsl_multimin_function_fdf *F)
+void gsl_multimin_function_fdf_mark(gsl_multimin_function_fdf *F)
 {
   rb_gc_mark((VALUE) F->params);
 }
@@ -98,10 +98,10 @@ static VALUE rb_gsl_multimin_function_new(int argc, VALUE *argv, VALUE klass)
   default:
     rb_raise(rb_eArgError, "wrong number of arguments");
   }
-  return Data_Wrap_Struct(klass, gsl_multimin_function_mark, gsl_multimin_function_free, F);
+  return TypedData_Wrap_Struct(klass, &gsl_multimin_function_data_type, F);
 }
 
-static void gsl_multimin_function_free(gsl_multimin_function *f)
+void gsl_multimin_function_free(gsl_multimin_function *f)
 {
   free((gsl_multimin_function *) f);
 }
@@ -109,14 +109,15 @@ static void gsl_multimin_function_free(gsl_multimin_function *f)
 static VALUE rb_gsl_multimin_function_n(VALUE obj)
 {
   gsl_multimin_function *F = NULL;
-  Data_Get_Struct(obj, gsl_multimin_function, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function, &gsl_multimin_function_data_type, F);
   return INT2FIX(F->n);
 }
 
 static double rb_gsl_multimin_function_f(const gsl_vector *x, void *p)
 {
   VALUE vx, vp, proc, result;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
+  /* Use tmp type: x is owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
   proc = rb_ary_entry((VALUE) p, 0);
   vp = rb_ary_entry((VALUE) p, 1);
   if (NIL_P(vp)) result = rb_funcall(proc, RBGSL_ID_call, 1, vx);
@@ -128,7 +129,7 @@ static VALUE rb_gsl_multimin_function_eval(VALUE obj, VALUE vx)
 {
   gsl_multimin_function *F = NULL;
   VALUE vp, proc, ary, result;
-  Data_Get_Struct(obj, gsl_multimin_function, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function, &gsl_multimin_function_data_type, F);
   ary = (VALUE) F->params;
   proc = rb_ary_entry(ary, 0);
   vp = rb_ary_entry(ary, 1);
@@ -157,7 +158,7 @@ static VALUE rb_gsl_multimin_function_set_f(int argc, VALUE *argv, VALUE obj)
   gsl_multimin_function *F = NULL;
   VALUE ary;
   size_t i;
-  Data_Get_Struct(obj, gsl_multimin_function, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function, &gsl_multimin_function_data_type, F);
   ary = (VALUE) F->params;
   if (rb_block_given_p()) rb_ary_store(ary, 0, rb_block_proc());
   switch (argc) {
@@ -180,7 +181,7 @@ static VALUE rb_gsl_multimin_function_set_params(int argc, VALUE *argv, VALUE ob
   VALUE ary, ary2;
   size_t i;
   if (argc == 0) return obj;
-  Data_Get_Struct(obj, gsl_multimin_function, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function, &gsl_multimin_function_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -200,7 +201,7 @@ static VALUE rb_gsl_multimin_function_set_params(int argc, VALUE *argv, VALUE ob
 static VALUE rb_gsl_multimin_function_params(VALUE obj)
 {
   gsl_multimin_function *F = NULL;
-  Data_Get_Struct(obj, gsl_multimin_function, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function, &gsl_multimin_function_data_type, F);
   return rb_ary_entry((VALUE) F->params, 1);
 }
 
@@ -220,10 +221,10 @@ static VALUE rb_gsl_multimin_function_fdf_new(int argc, VALUE *argv, VALUE klass
   rb_ary_store(ary, 2, Qnil);
   rb_ary_store(ary, 3, Qnil);
   set_function_fdf(argc, argv, F);
-  return Data_Wrap_Struct(klass, gsl_multimin_function_fdf_mark, gsl_multimin_function_fdf_free, F);
+  return TypedData_Wrap_Struct(klass, &gsl_multimin_function_fdf_data_type, F);
 }
 
-static void gsl_multimin_function_fdf_free(gsl_multimin_function_fdf *f)
+void gsl_multimin_function_fdf_free(gsl_multimin_function_fdf *f)
 {
   free((gsl_multimin_function_fdf *) f);
 }
@@ -231,7 +232,7 @@ static void gsl_multimin_function_fdf_free(gsl_multimin_function_fdf *f)
 static VALUE rb_gsl_multimin_function_fdf_n(VALUE obj)
 {
   gsl_multimin_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multimin_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function_fdf, &gsl_multimin_function_fdf_data_type, F);
   return INT2FIX(F->n);
 }
 
@@ -289,7 +290,7 @@ static VALUE rb_gsl_multimin_function_fdf_set_procs(int argc, VALUE *argv, VALUE
 {
   VALUE ary;
   gsl_multimin_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multimin_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function_fdf, &gsl_multimin_function_fdf_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -340,7 +341,7 @@ static VALUE rb_gsl_multimin_function_fdf_set_params(int argc, VALUE *argv, VALU
   VALUE ary, ary2;
   size_t i;
   if (argc == 0) return obj;
-  Data_Get_Struct(obj, gsl_multimin_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function_fdf, &gsl_multimin_function_fdf_data_type, F);
   if (F->params == NULL) {
     ary = rb_ary_new2(4);
     /*    (VALUE) F->params = ary;*/
@@ -361,7 +362,7 @@ static VALUE rb_gsl_multimin_function_fdf_set_params(int argc, VALUE *argv, VALU
 static VALUE rb_gsl_multimin_function_fdf_set(int argc, VALUE *argv, VALUE obj)
 {
   gsl_multimin_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multimin_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function_fdf, &gsl_multimin_function_fdf_data_type, F);
   set_function_fdf(argc, argv, F);
   return obj;
 }
@@ -369,7 +370,8 @@ static VALUE rb_gsl_multimin_function_fdf_set(int argc, VALUE *argv, VALUE obj)
 double rb_gsl_multimin_function_fdf_f(const gsl_vector *x, void *p)
 {
   VALUE vx, proc, vp, result, ary;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
+  /* Use tmp type: x is owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
   ary = (VALUE) p;
   proc = rb_ary_entry(ary, 0);
   vp = rb_ary_entry(ary, RARRAY_LEN(ary)-1);
@@ -382,8 +384,9 @@ void rb_gsl_multimin_function_fdf_df(const gsl_vector *x, void *p,
                                      gsl_vector *g)
 {
   VALUE vx, vg, proc, vp, ary;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
-  vg = Data_Wrap_Struct(cgsl_vector, 0, NULL, g);
+  /* Use tmp type: x and g are owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vg = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, g);
   ary = (VALUE) p;
   proc = rb_ary_entry(ary, 1);
   vp = rb_ary_entry(ary, RARRAY_LEN(ary)-1);
@@ -398,8 +401,9 @@ void rb_gsl_multimin_function_fdf_fdf(const gsl_vector *x, void *p,
                                       double *f, gsl_vector *g)
 {
   VALUE vx, vg, proc_f, proc_df, vp, ary, result;
-  vx = Data_Wrap_Struct(cgsl_vector, 0, NULL, (gsl_vector *) x);
-  vg = Data_Wrap_Struct(cgsl_vector, 0, NULL, g);
+  /* Use tmp type: x and g are owned by GSL and must not be freed by Ruby */
+  vx = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, (gsl_vector *) x);
+  vg = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_tmp_data_type, g);
   ary = (VALUE) p;
   proc_f = rb_ary_entry(ary, 0);
   proc_df = rb_ary_entry(ary, 1);
@@ -417,7 +421,7 @@ void rb_gsl_multimin_function_fdf_fdf(const gsl_vector *x, void *p,
 static VALUE rb_gsl_multimin_function_fdf_params(VALUE obj)
 {
   gsl_multimin_function_fdf *F = NULL;
-  Data_Get_Struct(obj, gsl_multimin_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multimin_function_fdf, &gsl_multimin_function_fdf_data_type, F);
   return rb_ary_entry((VALUE) F->params, 3);
 }
 
@@ -489,7 +493,7 @@ static VALUE rb_gsl_fdfminimizer_new(VALUE klass, VALUE t, VALUE n)
   const gsl_multimin_fdfminimizer_type *T;
   T = get_fdfminimizer_type(t);
   gmf = gsl_multimin_fdfminimizer_alloc(T, FIX2INT(n));
-  return Data_Wrap_Struct(klass, 0, gsl_multimin_fdfminimizer_free, gmf);
+  return TypedData_Wrap_Struct(klass, &gsl_multimin_fdfminimizer_data_type, gmf);
 }
 
 static VALUE rb_gsl_fdfminimizer_set(VALUE obj, VALUE ff, VALUE xx, VALUE ss,
@@ -502,8 +506,8 @@ static VALUE rb_gsl_fdfminimizer_set(VALUE obj, VALUE ff, VALUE xx, VALUE ss,
   int status;
   CHECK_MULTIMIN_FUNCTION_FDF(ff);
   Need_Float(ss); Need_Float(tt);
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
-  Data_Get_Struct(ff, gsl_multimin_function_fdf, F);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
+  TypedData_Get_Struct(ff, gsl_multimin_function_fdf, &gsl_multimin_function_fdf_data_type, F);
   Data_Get_Vector(xx, x);
   stepsize = NUM2DBL(ss);
   tol = NUM2DBL(tt);
@@ -514,14 +518,14 @@ static VALUE rb_gsl_fdfminimizer_set(VALUE obj, VALUE ff, VALUE xx, VALUE ss,
 static VALUE rb_gsl_fdfminimizer_name(VALUE obj)
 {
   gsl_multimin_fdfminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   return rb_str_new2(gsl_multimin_fdfminimizer_name(gmf));
 }
 
 static VALUE rb_gsl_fdfminimizer_iterate(VALUE obj)
 {
   gsl_multimin_fdfminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   return INT2FIX(gsl_multimin_fdfminimizer_iterate(gmf));
 }
 
@@ -529,25 +533,27 @@ static VALUE rb_gsl_fdfminimizer_x(VALUE obj)
 {
   gsl_multimin_fdfminimizer *gmf = NULL;
   gsl_vector *x = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   x = gsl_multimin_fdfminimizer_x(gmf);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, x);
+  /* Use tmp type: vector is owned by minimizer and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x);
 }
 
 static VALUE rb_gsl_fdfminimizer_gradient(VALUE obj)
 {
   gsl_multimin_fdfminimizer *gmf = NULL;
   gsl_vector *gradient = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   gradient = gsl_multimin_fdfminimizer_gradient(gmf);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, gradient);
+  /* Use tmp type: vector is owned by minimizer and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, gradient);
 }
 
 static VALUE rb_gsl_fdfminimizer_minimum(VALUE obj)
 {
   gsl_multimin_fdfminimizer *gmf = NULL;
   double min;
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   min = gsl_multimin_fdfminimizer_minimum(gmf);
   return rb_float_new(min);
 }
@@ -555,14 +561,14 @@ static VALUE rb_gsl_fdfminimizer_minimum(VALUE obj)
 static VALUE rb_gsl_fdfminimizer_f(VALUE obj)
 {
   gsl_multimin_fdfminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   return rb_float_new(gmf->f);
 }
 
 static VALUE rb_gsl_fdfminimizer_restart(VALUE obj)
 {
   gsl_multimin_fdfminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   return INT2FIX(gsl_multimin_fdfminimizer_restart(gmf));
 }
 
@@ -571,7 +577,7 @@ static VALUE rb_gsl_fdfminimizer_test_gradient(VALUE obj, VALUE ea)
   gsl_multimin_fdfminimizer *gmf = NULL;
   gsl_vector *g = NULL;
   Need_Float(ea);
-  Data_Get_Struct(obj, gsl_multimin_fdfminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fdfminimizer, &gsl_multimin_fdfminimizer_data_type, gmf);
   g = gsl_multimin_fdfminimizer_gradient(gmf);
   return INT2FIX(gsl_multimin_test_gradient(g, NUM2DBL(ea)));
 }
@@ -624,7 +630,7 @@ static VALUE rb_gsl_fminimizer_new(VALUE klass, VALUE t, VALUE n)
   CHECK_FIXNUM(n);
   T = get_fminimizer_type(t);
   gmf = gsl_multimin_fminimizer_alloc(T, FIX2INT(n));
-  return Data_Wrap_Struct(klass, 0, gsl_multimin_fminimizer_free, gmf);
+  return TypedData_Wrap_Struct(klass, &gsl_multimin_fminimizer_data_type, gmf);
 }
 
 static VALUE rb_gsl_fminimizer_set(VALUE obj, VALUE ff, VALUE xx, VALUE ss)
@@ -633,8 +639,8 @@ static VALUE rb_gsl_fminimizer_set(VALUE obj, VALUE ff, VALUE xx, VALUE ss)
   gsl_multimin_function *F = NULL;
   gsl_vector *x = NULL, *s = NULL;
   CHECK_MULTIMIN_FUNCTION(ff);
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
-  Data_Get_Struct(ff, gsl_multimin_function, F);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
+  TypedData_Get_Struct(ff, gsl_multimin_function, &gsl_multimin_function_data_type, F);
   Data_Get_Vector(xx, x);
   Data_Get_Vector(ss, s);
   return INT2FIX(gsl_multimin_fminimizer_set(gmf, F, x, s));
@@ -643,14 +649,14 @@ static VALUE rb_gsl_fminimizer_set(VALUE obj, VALUE ff, VALUE xx, VALUE ss)
 static VALUE rb_gsl_fminimizer_name(VALUE obj)
 {
   gsl_multimin_fminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   return rb_str_new2(gsl_multimin_fminimizer_name(gmf));
 }
 
 static VALUE rb_gsl_fminimizer_iterate(VALUE obj)
 {
   gsl_multimin_fminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   return INT2FIX(gsl_multimin_fminimizer_iterate(gmf));
 }
 
@@ -658,16 +664,17 @@ static VALUE rb_gsl_fminimizer_x(VALUE obj)
 {
   gsl_multimin_fminimizer *gmf = NULL;
   gsl_vector *x = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   x = gsl_multimin_fminimizer_x(gmf);
-  return Data_Wrap_Struct(cgsl_vector_view_ro, 0, NULL, x);
+  /* Use tmp type: vector is owned by minimizer and must not be freed by Ruby */
+  return TypedData_Wrap_Struct(cgsl_vector_view_ro, &gsl_vector_tmp_data_type, x);
 }
 
 static VALUE rb_gsl_fminimizer_minimum(VALUE obj)
 {
   gsl_multimin_fminimizer *gmf = NULL;
   double min;
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   min = gsl_multimin_fminimizer_minimum(gmf);
   return rb_float_new(min);
 }
@@ -675,14 +682,14 @@ static VALUE rb_gsl_fminimizer_minimum(VALUE obj)
 static VALUE rb_gsl_fminimizer_size(VALUE obj)
 {
   gsl_multimin_fminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   return rb_float_new(gsl_multimin_fminimizer_size(gmf));
 }
 
 static VALUE rb_gsl_fminimizer_fval(VALUE obj)
 {
   gsl_multimin_fminimizer *gmf = NULL;
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   return rb_float_new(gmf->fval);
 }
 
@@ -690,7 +697,7 @@ static VALUE rb_gsl_fminimizer_test_size(VALUE obj, VALUE ea)
 {
   gsl_multimin_fminimizer *gmf = NULL;
   Need_Float(ea);
-  Data_Get_Struct(obj, gsl_multimin_fminimizer, gmf);
+  TypedData_Get_Struct(obj, gsl_multimin_fminimizer, &gsl_multimin_fminimizer_data_type, gmf);
   return INT2FIX(gsl_multimin_test_size(gmf->size, NUM2DBL(ea)));
 }
 static VALUE rb_gsl_multimin_test_size(VALUE obj, VALUE ss, VALUE ea)

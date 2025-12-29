@@ -18,13 +18,14 @@ VALUE cgsl_sf_result, cgsl_sf_result_e10;
 VALUE rb_gsl_sf_result_new(VALUE klass)
 {
   gsl_sf_result *rslt = NULL;
-  return Data_Make_Struct(klass, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result);
+  return TypedData_Wrap_Struct(klass, &gsl_sf_result_data_type, rslt);
 }
 
 static VALUE rb_gsl_sf_result_print(VALUE obj)
 {
   gsl_sf_result *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result, &gsl_sf_result_data_type, rslt);
   printf("%10.9e %10.9e\n", rslt->val, rslt->err);
   return obj;
 }
@@ -43,21 +44,21 @@ static VALUE rb_gsl_sf_result_inspect(VALUE obj)
 static VALUE rb_gsl_sf_result_val(VALUE obj)
 {
   gsl_sf_result *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result, &gsl_sf_result_data_type, rslt);
   return rb_float_new(rslt->val);
 }
 
 static VALUE rb_gsl_sf_result_err(VALUE obj)
 {
   gsl_sf_result *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result, &gsl_sf_result_data_type, rslt);
   return rb_float_new(rslt->err);
 }
 
 static VALUE rb_gsl_sf_result_to_a(VALUE obj)
 {
   gsl_sf_result *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result, &gsl_sf_result_data_type, rslt);
   return rb_ary_new3(2, rb_float_new(rslt->val), rb_float_new(rslt->err));
 }
 
@@ -65,7 +66,7 @@ static VALUE rb_gsl_sf_result_to_s(VALUE obj)
 {
   gsl_sf_result *rslt = NULL;
   char str[32];
-  Data_Get_Struct(obj, gsl_sf_result, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result, &gsl_sf_result_data_type, rslt);
   sprintf(str, "%10.9e %10.9e", rslt->val, rslt->err);
   return rb_str_new2(str);
 }
@@ -73,34 +74,35 @@ static VALUE rb_gsl_sf_result_to_s(VALUE obj)
 static VALUE rb_gsl_sf_result_e10_new(VALUE klass)
 {
   gsl_sf_result_e10 *rslt = NULL;
-  return Data_Make_Struct(cgsl_sf_result, gsl_sf_result_e10, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result_e10);
+  return TypedData_Wrap_Struct(klass, &gsl_sf_result_e10_data_type, rslt);
 }
 
 static VALUE rb_gsl_sf_result_e10_val(VALUE obj)
 {
   gsl_sf_result_e10 *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result_e10, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result_e10, &gsl_sf_result_e10_data_type, rslt);
   return rb_float_new(rslt->val);
 }
 
 static VALUE rb_gsl_sf_result_e10_err(VALUE obj)
 {
   gsl_sf_result_e10 *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result_e10, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result_e10, &gsl_sf_result_e10_data_type, rslt);
   return rb_float_new(rslt->err);
 }
 
 static VALUE rb_gsl_sf_result_e10_e10(VALUE obj)
 {
   gsl_sf_result_e10 *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result_e10, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result_e10, &gsl_sf_result_e10_data_type, rslt);
   return INT2FIX(rslt->e10);
 }
 
 static VALUE rb_gsl_sf_result_e10_to_a(VALUE obj)
 {
   gsl_sf_result_e10 *rslt = NULL;
-  Data_Get_Struct(obj, gsl_sf_result_e10, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result_e10, &gsl_sf_result_e10_data_type, rslt);
   return rb_ary_new3(2, rb_float_new(rslt->val), rb_float_new(rslt->err));
 }
 
@@ -108,7 +110,7 @@ static VALUE rb_gsl_sf_result_e10_to_s(VALUE obj)
 {
   gsl_sf_result_e10 *rslt = NULL;
   char str[32];
-  Data_Get_Struct(obj, gsl_sf_result_e10, rslt);
+  TypedData_Get_Struct(obj, gsl_sf_result_e10, &gsl_sf_result_e10_data_type, rslt);
   sprintf(str, "%10.9e %10.9e\n", rslt->val, rslt->err);
   return rb_str_new2(str);
 }
@@ -193,7 +195,7 @@ VALUE rb_gsl_sf_eval_int_double(double (*func)(int, double), VALUE jj, VALUE arg
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -201,17 +203,17 @@ VALUE rb_gsl_sf_eval_int_double(double (*func)(int, double), VALUE jj, VALUE arg
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(j, gsl_vector_get(v, i));
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -260,7 +262,7 @@ VALUE rb_gsl_sf_eval_double_int(double (*func)(double, int), VALUE argv, VALUE j
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -268,17 +270,17 @@ VALUE rb_gsl_sf_eval_double_int(double (*func)(double, int), VALUE argv, VALUE j
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(gsl_vector_get(v, i), j);
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -330,7 +332,7 @@ VALUE rb_gsl_sf_eval_int_int_double(double (*func)(int, int, double), VALUE jj,
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -338,17 +340,17 @@ VALUE rb_gsl_sf_eval_int_int_double(double (*func)(int, int, double), VALUE jj,
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(j, j2, gsl_vector_get(v, i));
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -400,7 +402,7 @@ VALUE rb_gsl_sf_eval_int_double_double(double (*func)(int, double, double), VALU
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -408,17 +410,17 @@ VALUE rb_gsl_sf_eval_int_double_double(double (*func)(int, double, double), VALU
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(j, f, gsl_vector_get(v, i));
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -467,22 +469,22 @@ VALUE rb_gsl_sf_eval_double_double(double (*func)(double, double), VALUE ff, VAL
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
           gsl_matrix_set(mnew, i, k, (*func)(f, gsl_matrix_get(m, i, k)));
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       vnew = gsl_vector_alloc(v->size);
       for (i = 0; i < v->size; i++) {
         gsl_vector_set(vnew, i, (*func)(f, gsl_vector_get(v, i)));
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -533,7 +535,7 @@ VALUE rb_gsl_sf_eval_double3(double (*func)(double, double, double),
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -541,17 +543,17 @@ VALUE rb_gsl_sf_eval_double3(double (*func)(double, double, double),
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(f, f2, gsl_vector_get(v, i));
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -603,7 +605,7 @@ VALUE rb_gsl_sf_eval_double4(double (*func)(double, double, double, double),
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -611,17 +613,17 @@ VALUE rb_gsl_sf_eval_double4(double (*func)(double, double, double, double),
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(f, f2, f3, gsl_vector_get(v, i));
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -666,7 +668,7 @@ VALUE rb_gsl_sf_eval1_int(double (*func)(int), VALUE argv)
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -674,17 +676,17 @@ VALUE rb_gsl_sf_eval1_int(double (*func)(int), VALUE argv)
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)((int) gsl_vector_get(v, i));
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -729,7 +731,7 @@ VALUE rb_gsl_sf_eval1_uint(double (*func)(unsigned int), VALUE argv)
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, m);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, m);
       mnew = gsl_matrix_alloc(m->size1, m->size2);
       for (i = 0; i < m->size1; i++) {
         for (k = 0; k < m->size2; k++) {
@@ -737,17 +739,17 @@ VALUE rb_gsl_sf_eval1_uint(double (*func)(unsigned int), VALUE argv)
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)((unsigned int) gsl_vector_get(v, i));
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -810,7 +812,7 @@ VALUE rb_gsl_sf_eval_double_m(double (*func)(double, gsl_mode_t), VALUE argv, VA
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, mm);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, mm);
       mnew = gsl_matrix_alloc(mm->size1, mm->size2);
       for (i = 0; i < mm->size1; i++) {
         for (k = 0; k < mm->size2; k++) {
@@ -818,17 +820,17 @@ VALUE rb_gsl_sf_eval_double_m(double (*func)(double, gsl_mode_t), VALUE argv, VA
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(gsl_vector_get(v, i), m);
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -884,7 +886,7 @@ VALUE rb_gsl_sf_eval_double2_m(double (*func)(double, double, gsl_mode_t),
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, mm);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, mm);
       mnew = gsl_matrix_alloc(mm->size1, mm->size2);
       for (i = 0; i < mm->size1; i++) {
         for (k = 0; k < mm->size2; k++) {
@@ -892,17 +894,17 @@ VALUE rb_gsl_sf_eval_double2_m(double (*func)(double, double, gsl_mode_t),
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(gsl_vector_get(v, i), xx2, m);
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -959,7 +961,7 @@ VALUE rb_gsl_sf_eval_double3_m(double (*func)(double, double, double, gsl_mode_t
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, mm);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, mm);
       mnew = gsl_matrix_alloc(mm->size1, mm->size2);
       for (i = 0; i < mm->size1; i++) {
         for (k = 0; k < mm->size2; k++) {
@@ -967,17 +969,17 @@ VALUE rb_gsl_sf_eval_double3_m(double (*func)(double, double, double, gsl_mode_t
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(gsl_vector_get(v, i), xx2, xx3, m);
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -1035,7 +1037,7 @@ VALUE rb_gsl_sf_eval_double4_m(double (*func)(double, double, double, double,
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, mm);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, mm);
       mnew = gsl_matrix_alloc(mm->size1, mm->size2);
       for (i = 0; i < mm->size1; i++) {
         for (k = 0; k < mm->size2; k++) {
@@ -1043,17 +1045,17 @@ VALUE rb_gsl_sf_eval_double4_m(double (*func)(double, double, double, double,
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(gsl_vector_get(v, i),  xx2, xx3, xx4, m);
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -1064,7 +1066,7 @@ VALUE rb_gsl_sf_eval_e(int (*func)(double, gsl_sf_result*), VALUE x)
   gsl_sf_result *rslt = NULL;
   VALUE v;
   Need_Float(x);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(x), rslt);
   return v;
 }
@@ -1074,7 +1076,7 @@ VALUE rb_gsl_sf_eval_e_int(int (*func)(int, gsl_sf_result*), VALUE x)
   gsl_sf_result *rslt = NULL;
   VALUE v;
   CHECK_FIXNUM(x);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2INT(x), rslt);
   return v;
 }
@@ -1083,7 +1085,7 @@ VALUE rb_gsl_sf_eval_e_uint(int (*func)(unsigned int, gsl_sf_result*), VALUE x)
 {
   gsl_sf_result *rslt = NULL;
   VALUE v;
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2UINT(x), rslt);
   return v;
 }
@@ -1094,7 +1096,7 @@ VALUE rb_gsl_sf_eval_e_int_uint(int (*func)(int, unsigned int, gsl_sf_result*),
   gsl_sf_result *rslt = NULL;
   VALUE v;
   CHECK_FIXNUM(n);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(FIX2INT(n), NUM2UINT(x), rslt);
   return v;
 }
@@ -1105,7 +1107,7 @@ VALUE rb_gsl_sf_eval_e_double_uint(int (*func)(double, unsigned int, gsl_sf_resu
   gsl_sf_result *rslt = NULL;
   VALUE v;
   Need_Float(y);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(y), NUM2UINT(x), rslt);
   return v;
 }
@@ -1117,7 +1119,7 @@ VALUE rb_gsl_sf_eval_e_int_double(int (*func)(int, double, gsl_sf_result*),
   VALUE v;
   CHECK_FIXNUM(n);
   Need_Float(x);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(FIX2INT(n), NUM2DBL(x), rslt);
   return v;
 }
@@ -1129,7 +1131,7 @@ VALUE rb_gsl_sf_eval_e_int_double2(int (*func)(int, double, double, gsl_sf_resul
   VALUE v;
   CHECK_FIXNUM(n);
   Need_Float(x1); Need_Float(x2);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(FIX2INT(n), NUM2DBL(x1), NUM2DBL(x2), rslt);
   return v;
 }
@@ -1142,7 +1144,7 @@ VALUE rb_gsl_sf_eval_e_int_int_double(int (*func)(int, int, double, gsl_sf_resul
   VALUE v;
   CHECK_FIXNUM(n1); CHECK_FIXNUM(n2);
   Need_Float(x);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(FIX2INT(n1), FIX2INT(n2), NUM2DBL(x), rslt);
   return v;
 }
@@ -1153,7 +1155,7 @@ VALUE rb_gsl_sf_eval_e_double2(int (*func)(double, double, gsl_sf_result*),
   gsl_sf_result *rslt = NULL;
   VALUE v;
   Need_Float(x1); Need_Float(x2);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(x1), NUM2DBL(x2), rslt);
   return v;
 }
@@ -1165,7 +1167,7 @@ VALUE rb_gsl_sf_eval_e_double3(int (*func)(double, double, double, gsl_sf_result
   gsl_sf_result *rslt = NULL;
   VALUE v;
   Need_Float(x1); Need_Float(x2); Need_Float(x3);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(x1), NUM2DBL(x2),NUM2DBL(x3), rslt);
   return v;
 }
@@ -1194,7 +1196,7 @@ VALUE rb_gsl_sf_eval_e_m(int (*func)(double, gsl_mode_t, gsl_sf_result*),
              rb_class2name(CLASS_OF(m)));
     break;
   }
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(x), mode, rslt);
   return v;
 }
@@ -1224,7 +1226,7 @@ VALUE rb_gsl_sf_eval_e_double2_m(int (*func)(double, double, gsl_mode_t, gsl_sf_
              rb_class2name(CLASS_OF(m)));
     break;
   }
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(x1), NUM2DBL(x2), mode, rslt);
   return v;
 }
@@ -1253,7 +1255,7 @@ VALUE rb_gsl_sf_eval_e_double3_m(int (*func)(double, double, double, gsl_mode_t,
              rb_class2name(CLASS_OF(m)));
     break;
   }
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(x1), NUM2DBL(x2),NUM2DBL(x3), mode, rslt);
   return v;
 }
@@ -1283,7 +1285,7 @@ VALUE rb_gsl_sf_eval_e_double4_m(int (*func)(double, double, double, double, gsl
              rb_class2name(CLASS_OF(m)));
     break;
   }
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   (*func)(NUM2DBL(x1), NUM2DBL(x2),NUM2DBL(x3), NUM2DBL(x4), mode, rslt);
   return v;
 }
@@ -1328,7 +1330,7 @@ VALUE eval_sf(double (*func)(double, gsl_mode_t), VALUE argv)
     }
 #endif
     if (rb_obj_is_kind_of(argv, cgsl_matrix)) {
-      Data_Get_Struct(argv, gsl_matrix, mm);
+      TypedData_Get_Struct(argv, gsl_matrix, &gsl_matrix_data_type, mm);
       mnew = gsl_matrix_alloc(mm->size1, mm->size2);
       for (i = 0; i < mm->size1; i++) {
         for (k = 0; k < mm->size2; k++) {
@@ -1336,17 +1338,17 @@ VALUE eval_sf(double (*func)(double, gsl_mode_t), VALUE argv)
           gsl_matrix_set(mnew, i, k, val);
         }
       }
-      return Data_Wrap_Struct(cgsl_matrix, 0, gsl_matrix_free, mnew);
+      return TypedData_Wrap_Struct(cgsl_matrix, &gsl_matrix_data_type, mnew);
     } else {
       CHECK_VECTOR(argv);
-      Data_Get_Struct(argv, gsl_vector, v);
+      TypedData_Get_Struct(argv, gsl_vector, &gsl_vector_data_type, v);
       n = v->size;
       vnew = gsl_vector_alloc(n);
       for (i = 0; i < n; i++) {
         val = (*func)(gsl_vector_get(v, i), GSL_PREC_DOUBLE);
         gsl_vector_set(vnew, i, val);
       }
-      return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vnew);
+      return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vnew);
     }
     break;
   }
@@ -1359,13 +1361,13 @@ VALUE rb_gsl_sf_eval_complex(double (*f)(double), VALUE obj)
   gsl_matrix_complex *m, *mnew;
   size_t i, j;
   if (COMPLEX_P(obj)) {
-    Data_Get_Struct(obj, gsl_complex, z);
+    TypedData_Get_Struct(obj, gsl_complex, &gsl_complex_data_type, z);
     znew = xmalloc(sizeof(gsl_complex));
     GSL_SET_REAL(znew, (*f)(GSL_REAL(*z)));
     GSL_SET_IMAG(znew, (*f)(GSL_IMAG(*z)));
-    return Data_Wrap_Struct(cgsl_complex, 0, free, znew);
+    return TypedData_Wrap_Struct(cgsl_complex, &gsl_complex_data_type, znew);
   } else if (VECTOR_COMPLEX_P(obj)) {
-    Data_Get_Struct(obj, gsl_vector_complex, v);
+    TypedData_Get_Struct(obj, gsl_vector_complex, &gsl_vector_complex_data_type, v);
     vnew = gsl_vector_complex_alloc(v->size);
     for (i = 0; i < v->size; i++) {
       z = GSL_COMPLEX_AT(v, i);
@@ -1373,9 +1375,9 @@ VALUE rb_gsl_sf_eval_complex(double (*f)(double), VALUE obj)
       GSL_SET_IMAG(&c, (*f)(GSL_IMAG(*z)));
       gsl_vector_complex_set(vnew, i, c);
     }
-    return Data_Wrap_Struct(cgsl_vector_complex, 0, gsl_vector_complex_free, vnew);
+    return TypedData_Wrap_Struct(cgsl_vector_complex, &gsl_vector_complex_data_type, vnew);
   } else if (MATRIX_COMPLEX_P(obj)) {
-    Data_Get_Struct(obj, gsl_matrix_complex, m);
+    TypedData_Get_Struct(obj, gsl_matrix_complex, &gsl_matrix_complex_data_type, m);
     mnew = gsl_matrix_complex_alloc(m->size1, m->size2);
     for (i = 0; i < m->size1; i++) {
       for (j = 0; j < m->size2; j++) {
@@ -1385,7 +1387,7 @@ VALUE rb_gsl_sf_eval_complex(double (*f)(double), VALUE obj)
         gsl_matrix_complex_set(mnew, i, j, c);
       }
     }
-    return Data_Wrap_Struct(cgsl_matrix_complex, 0, gsl_matrix_complex_free, mnew);
+    return TypedData_Wrap_Struct(cgsl_matrix_complex, &gsl_matrix_complex_data_type, mnew);
   } else {
     rb_raise(rb_eTypeError,
              "wrong argument type %s "

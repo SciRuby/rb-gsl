@@ -39,7 +39,7 @@ static VALUE rb_gsl_sf_hydrogenicR_e(VALUE obj, VALUE n, VALUE l,
   //int status;
   CHECK_FIXNUM(n); CHECK_FIXNUM(l);
   Need_Float(Z); Need_Float(r);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   /*status =*/ gsl_sf_hydrogenicR_e(FIX2INT(n), FIX2INT(l),
                                     NUM2DBL(Z), NUM2DBL(r), rslt);
   return v;
@@ -55,10 +55,10 @@ static VALUE rb_gsl_sf_coulomb_wave_FG_e(VALUE obj, VALUE eta, VALUE x,
   int status;
   Need_Float(eta); Need_Float(x); Need_Float(L_F);
   CHECK_FIXNUM(k);
-  vF = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, F);
-  vFp = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, Fp);
-  vG = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, G);
-  vGp = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, Gp);
+  F = ALLOC(gsl_sf_result); vF = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, F);
+  Fp = ALLOC(gsl_sf_result); vFp = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, Fp);
+  G = ALLOC(gsl_sf_result); vG = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, G);
+  Gp = ALLOC(gsl_sf_result); vGp = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, Gp);
   status = gsl_sf_coulomb_wave_FG_e(NUM2DBL(eta), NUM2DBL(x), NUM2DBL(L_F),
                                     FIX2INT(k), F, Fp, G, Gp, &exp_F, &exp_G);
   return rb_ary_new3(7, vF, vFp, vG, vGp,
@@ -79,7 +79,7 @@ static VALUE rb_gsl_sf_coulomb_wave_F_array(VALUE obj, VALUE Lmin, VALUE kmax,
   status = gsl_sf_coulomb_wave_F_array(NUM2DBL(Lmin), size, NUM2DBL(eta),
                                        NUM2DBL(x), v->data, &F_exponent);
 
-  return rb_ary_new3(3, Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v),
+  return rb_ary_new3(3, TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v),
                      rb_float_new(F_exponent), INT2FIX(status));
 }
 
@@ -100,8 +100,8 @@ static VALUE rb_gsl_sf_coulomb_wave_FG_array(VALUE obj, VALUE Lmin, VALUE kmax,
   status = gsl_sf_coulomb_wave_FG_array(NUM2DBL(Lmin), size, NUM2DBL(eta),
                                         NUM2DBL(x), vf->data, vg->data,
                                         &F_exponent, &G_exponent);
-  fary = Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vf);
-  gary = Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vf);
+  fary = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vf);
+  gary = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vf);
   return rb_ary_new3(5, fary, gary,
                      rb_float_new(F_exponent), rb_float_new(G_exponent),
                      INT2FIX(status));
@@ -127,10 +127,10 @@ static VALUE rb_gsl_sf_coulomb_wave_FGp_array(VALUE obj, VALUE Lmin, VALUE kmax,
                                          NUM2DBL(x), vf->data, vfp->data,
                                          vg->data, vgp->data,
                                          &F_exponent, &G_exponent);
-  fary = Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vf);
-  fpary = Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vfp);
-  gary = Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vg);
-  gpary = Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, vgp);
+  fary = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vf);
+  fpary = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vfp);
+  gary = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vg);
+  gpary = TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, vgp);
   return rb_ary_new3(7, fary, fpary, gary, gpary,
                      rb_float_new(F_exponent), rb_float_new(G_exponent),
                      INT2FIX(status));
@@ -149,8 +149,8 @@ static VALUE rb_gsl_sf_coulomb_wave_sphF_array(VALUE obj, VALUE Lmin, VALUE kmax
   v2 = gsl_vector_alloc(size);
   status =  gsl_sf_coulomb_wave_sphF_array(NUM2DBL(Lmin), size, NUM2DBL(eta),
                                            NUM2DBL(x), v->data, v2->data);
-  return rb_ary_new3(3, Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v),
-                     Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v2),
+  return rb_ary_new3(3, TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v),
+                     TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v2),
                      INT2FIX(status));
 }
 
@@ -171,7 +171,7 @@ static VALUE rb_gsl_sf_coulomb_CL_array(VALUE obj, VALUE Lmin, VALUE kmax,
   size = FIX2INT(kmax);
   v = gsl_vector_alloc(size);
   /*status =*/ gsl_sf_coulomb_CL_array(NUM2DBL(Lmin), size, NUM2DBL(eta), v->data);
-  return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v);
+  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
 }
 
 void Init_gsl_sf_coulomb(VALUE module)

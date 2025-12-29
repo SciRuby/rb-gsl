@@ -1,4 +1,5 @@
 #include "include/rb_gsl.h"
+#include "include/rb_gsl_types.h"
 
 static VALUE cWorkspace;
 
@@ -6,7 +7,7 @@ static VALUE rb_gsl_sf_mathieu_alloc(VALUE klass, VALUE n, VALUE q)
 {
   gsl_sf_mathieu_workspace *w;
   w = gsl_sf_mathieu_alloc((size_t) FIX2INT(n), NUM2DBL(q));
-  return Data_Wrap_Struct(klass, 0, gsl_sf_mathieu_free, w);
+  return TypedData_Wrap_Struct(klass, &gsl_sf_mathieu_workspace_data_type, w);
 }
 
 static VALUE sf_mathieu_eval(VALUE order, VALUE qq,
@@ -41,14 +42,14 @@ static VALUE sf_mathieu_array_eval(int argc, VALUE *argv,
     n1 = FIX2INT(argv[0]);
     n2 = FIX2INT(argv[1]);
     q = NUM2DBL(argv[2]);
-    Data_Get_Struct(argv[3], gsl_sf_mathieu_workspace, w);
+    TypedData_Get_Struct(argv[3], gsl_sf_mathieu_workspace, &gsl_sf_mathieu_workspace_data_type, w);
     break;
   default:
     rb_raise(rb_eArgError, "Wrong number of arguments. (%d for 4)", argc);
   }
   v = gsl_vector_alloc(n2 - n1 + 1);
   (*f)(n1, n2, q, w, v->data);
-  return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v);
+  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
 }
 
 static VALUE sf_mathieu_array_eval2(int argc, VALUE *argv,
@@ -68,14 +69,14 @@ static VALUE sf_mathieu_array_eval2(int argc, VALUE *argv,
     n2 = FIX2INT(argv[1]);
     q = NUM2DBL(argv[2]);
     x = NUM2DBL(argv[3]);
-    Data_Get_Struct(argv[4], gsl_sf_mathieu_workspace, w);
+    TypedData_Get_Struct(argv[4], gsl_sf_mathieu_workspace, &gsl_sf_mathieu_workspace_data_type, w);
     break;
   default:
     rb_raise(rb_eArgError, "Wrong number of arguments. (%d for 5)", argc);
   }
   v = gsl_vector_alloc(n2 - n1 + 1);
   (*f)(n1, n2, q, x, w, v->data);
-  return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v);
+  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
 }
 static VALUE sf_mathieu_array_eval3(int argc, VALUE *argv,
                                     int (*f)(int, int, int, double, double, gsl_sf_mathieu_workspace*, double[]))
@@ -95,14 +96,14 @@ static VALUE sf_mathieu_array_eval3(int argc, VALUE *argv,
     n3 = FIX2INT(argv[2]);
     q = NUM2DBL(argv[3]);
     x = NUM2DBL(argv[4]);
-    Data_Get_Struct(argv[5], gsl_sf_mathieu_workspace, w);
+    TypedData_Get_Struct(argv[5], gsl_sf_mathieu_workspace, &gsl_sf_mathieu_workspace_data_type, w);
     break;
   default:
     rb_raise(rb_eArgError, "Wrong number of arguments. (%d for 6)", argc);
   }
   v = gsl_vector_alloc(n3 - n2 + 1);
   (*f)(n1, n2, n3, q, x, w, v->data);
-  return Data_Wrap_Struct(cgsl_vector, 0, gsl_vector_free, v);
+  return TypedData_Wrap_Struct(cgsl_vector, &gsl_vector_data_type, v);
 }
 static VALUE sf_mathieu_eval_int_double2(VALUE order, VALUE qq, VALUE zz,
                                          int (*f)(int, double, double, gsl_sf_result*))
@@ -116,7 +117,7 @@ static VALUE sf_mathieu_eval_e_int_double2(VALUE order, VALUE qq, VALUE zz,
 {
   gsl_sf_result *r;
   VALUE val;
-  val = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, r);
+  r = ALLOC(gsl_sf_result); val = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, r);
   (*f)(FIX2INT(order), NUM2DBL(qq), NUM2DBL(zz), r);
   return val;
 }
@@ -126,7 +127,7 @@ static VALUE sf_mathieu_eval_e_int2_double2(VALUE n1, VALUE n2, VALUE qq, VALUE 
 {
   gsl_sf_result *r;
   VALUE val;
-  val = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, r);
+  r = ALLOC(gsl_sf_result); val = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, r);
   (*f)(FIX2INT(n1), FIX2INT(n2), NUM2DBL(qq), NUM2DBL(zz), r);
   return val;
 }
@@ -147,7 +148,7 @@ static VALUE rb_gsl_sf_mathieu_a(VALUE module, VALUE order, VALUE qq)
   return sf_mathieu_eval(order, qq, gsl_sf_mathieu_a);
 #endif
 }
-static VALUE rb_gsl_sf_mathieu_a_array(VALUE module, int argc, VALUE *argv)
+static VALUE rb_gsl_sf_mathieu_a_array(int argc, VALUE *argv, VALUE module)
 {
   return sf_mathieu_array_eval(argc, argv, gsl_sf_mathieu_a_array);
 }
@@ -167,7 +168,7 @@ static VALUE rb_gsl_sf_mathieu_b(VALUE module, VALUE order, VALUE qq)
   return sf_mathieu_eval(order, qq, gsl_sf_mathieu_b);
 #endif
 }
-static VALUE rb_gsl_sf_mathieu_b_array(VALUE module, int argc, VALUE *argv)
+static VALUE rb_gsl_sf_mathieu_b_array(int argc, VALUE *argv, VALUE module)
 {
   return sf_mathieu_array_eval(argc, argv, gsl_sf_mathieu_b_array);
 }
@@ -187,7 +188,7 @@ static VALUE rb_gsl_sf_mathieu_ce(VALUE module, VALUE order, VALUE qq, VALUE zz)
   return sf_mathieu_eval_int_double2(order, qq, zz, gsl_sf_mathieu_ce);
 #endif
 }
-static VALUE rb_gsl_sf_mathieu_ce_array(VALUE module, int argc, VALUE *argv)
+static VALUE rb_gsl_sf_mathieu_ce_array(int argc, VALUE *argv, VALUE module)
 {
   return sf_mathieu_array_eval2(argc, argv, gsl_sf_mathieu_ce_array);
 }
@@ -207,7 +208,7 @@ static VALUE rb_gsl_sf_mathieu_se(VALUE module, VALUE order, VALUE qq, VALUE zz)
   return sf_mathieu_eval_int_double2(order, qq, zz, gsl_sf_mathieu_se);
 #endif
 }
-static VALUE rb_gsl_sf_mathieu_se_array(VALUE module, int argc, VALUE *argv)
+static VALUE rb_gsl_sf_mathieu_se_array(int argc, VALUE *argv, VALUE module)
 {
   return sf_mathieu_array_eval2(argc, argv, gsl_sf_mathieu_se_array);
 }
@@ -229,7 +230,7 @@ static VALUE rb_gsl_sf_mathieu_Mc(VALUE module, VALUE n1, VALUE n2, VALUE q, VAL
   return sf_mathieu_eval2(n1, n2, q, x, gsl_sf_mathieu_Mc);
 #endif
 }
-static VALUE rb_gsl_sf_mathieu_Mc_array(VALUE module, int argc, VALUE *argv)
+static VALUE rb_gsl_sf_mathieu_Mc_array(int argc, VALUE *argv, VALUE module)
 {
   return sf_mathieu_array_eval3(argc, argv, gsl_sf_mathieu_Mc_array);
 }
@@ -249,7 +250,7 @@ static VALUE rb_gsl_sf_mathieu_Ms(VALUE module, VALUE n1, VALUE n2, VALUE q, VAL
   return sf_mathieu_eval2(n1, n2, q, x, gsl_sf_mathieu_Ms);
 #endif
 }
-static VALUE rb_gsl_sf_mathieu_Ms_array(VALUE module, int argc, VALUE *argv)
+static VALUE rb_gsl_sf_mathieu_Ms_array(int argc, VALUE *argv, VALUE module)
 {
   return sf_mathieu_array_eval3(argc, argv, gsl_sf_mathieu_Ms_array);
 }

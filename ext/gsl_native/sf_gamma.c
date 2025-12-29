@@ -39,7 +39,7 @@ static VALUE rb_gsl_sf_lngamma_sgn_e(VALUE obj, VALUE x)
   //int status;
   double sgn;
   Need_Float(x);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   /*status =*/ gsl_sf_lngamma_sgn_e(NUM2DBL(x), rslt, &sgn);
   return rb_ary_new3(2, v, rb_float_new(sgn));
 }
@@ -74,7 +74,7 @@ static VALUE rb_gsl_sf_lngamma_complex_e(int argc, VALUE *argv, VALUE obj)
   switch (argc) {
   case 1:
     CHECK_COMPLEX(argv[0]);
-    Data_Get_Struct(argv[0], gsl_complex, z);
+    TypedData_Get_Struct(argv[0], gsl_complex, &gsl_complex_data_type, z);
     re = GSL_REAL(*z);
     im = GSL_IMAG(*z);
     break;
@@ -85,8 +85,8 @@ static VALUE rb_gsl_sf_lngamma_complex_e(int argc, VALUE *argv, VALUE obj)
   default:
     rb_raise(rb_eArgError, "wrong number of arguments (%d for 1 or 2)", argc);
   }
-  vlnr = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, lnr);
-  varg = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, arg);
+  lnr = ALLOC(gsl_sf_result); vlnr = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, lnr);
+  arg = ALLOC(gsl_sf_result); varg = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, arg);
   status = gsl_sf_lngamma_complex_e(re, im, lnr, arg);
   return rb_ary_new3(3, vlnr, varg, INT2FIX(status));
 }
@@ -151,7 +151,7 @@ static VALUE rb_gsl_sf_choose_e(VALUE obj, VALUE n, VALUE m)
   gsl_sf_result *rslt = NULL;
   VALUE v;
   CHECK_FIXNUM(n); CHECK_FIXNUM(m);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   gsl_sf_choose_e(FIX2INT(n), FIX2INT(m), rslt);
   return v;
 }
@@ -169,7 +169,7 @@ static VALUE rb_gsl_sf_lnchoose_e(VALUE obj, VALUE n, VALUE m)
   // local variable "status" declared and set, but never used
   //int status;
   CHECK_FIXNUM(n); CHECK_FIXNUM(m);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   /*status =*/ gsl_sf_lnchoose_e(FIX2INT(n), FIX2INT(m), rslt);
   return v;
 }
@@ -202,7 +202,7 @@ static VALUE rb_gsl_sf_lnpoch_sgn_e(VALUE obj, VALUE a, VALUE x)
   // local variable "status" declared and set, but never used
   //int status;
   Need_Float(a); Need_Float(x);
-  v = Data_Make_Struct(cgsl_sf_result, gsl_sf_result, 0, free, rslt);
+  rslt = ALLOC(gsl_sf_result); v = TypedData_Wrap_Struct(cgsl_sf_result, &gsl_sf_result_data_type, rslt);
   /*status =*/ gsl_sf_lnpoch_sgn_e(NUM2DBL(a), NUM2DBL(x), rslt, &sgn);
   return rb_ary_new3(2, v, rb_float_new(sgn));
 }
